@@ -1,0 +1,30 @@
+from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from biller_agent.config import BillerConfig
+from biller_agent.api_client import HttpBillingApi
+from biller_agent.run_flow import run_billing
+
+app = BedrockAgentCoreApp()
+
+@app.entrypoint
+def invoke(payload):
+    """Payload: {companyId, startDate (YYYY-MM-DD), endDate (YYYY-MM-DD)}."""
+    cfg = BillerConfig.from_env()
+    company_id = int(payload["companyId"])
+    start_date = payload["startDate"]
+    end_date = payload["endDate"]
+
+    api = HttpBillingApi(base_url=cfg.api_base_url, company_id=company_id)
+    run = api.open_run(agent_code=cfg.agent_code, trigger_type="ad_hoc",
+                       metadata={"startDate": start_date, "endDate": end_date})
+    run_id = run["runId"]
+    try:
+        summary = run_billing(api, run_id, start_date, end_date,
+                              cfg.model_id, cfg.region)
+        api.close_run(run_id, status="NeedsReview", summary=summary)
+        return {"runId": run_id, "status": "NeedsReview", "summary": summary}
+    except Exception as exc:
+        api.close_run(run_id, status="Failed", error_message=str(exc))
+        raise
+
+if __name__ == "__main__":
+    app.run()
