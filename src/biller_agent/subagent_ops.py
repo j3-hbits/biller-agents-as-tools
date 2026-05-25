@@ -44,7 +44,7 @@ def create_batches(api: BillingApi, run_id: int, ledger: RunLedger,
             } for p in group.patients],
         }
         resp = api.create_invoices(run_id, payload)
-        entry = {"insuranceProfileId": group.insurance_profile_id, **resp}
+        entry = {**resp, "insuranceProfileId": group.insurance_profile_id}
         batches.append(entry)
         if resp.get("success") and resp.get("batchId"):
             ledger.created_batch_ids.append(resp["batchId"])
