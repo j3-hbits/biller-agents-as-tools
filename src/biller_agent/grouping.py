@@ -1,4 +1,5 @@
 from __future__ import annotations
+from decimal import Decimal
 from dataclasses import dataclass, field
 
 @dataclass
@@ -8,7 +9,7 @@ class UnbilledLine:
     customer_id: int
     customer_name: str
     insurance_profile_id: int
-    amount: float
+    amount: Decimal
 
 @dataclass
 class PatientRef:
@@ -22,7 +23,7 @@ class InsurerGroup:
     insurance_profile_id: int
     patients: list[PatientRef] = field(default_factory=list)
     line_count: int = 0
-    total_amount: float = 0.0
+    total_amount: Decimal = field(default_factory=lambda: Decimal("0"))
 
 @dataclass
 class GroupingResult:
@@ -36,7 +37,7 @@ def group_by_insurer(lines: list[UnbilledLine]) -> GroupingResult:
 
     for line in lines:
         ipid = line.insurance_profile_id
-        if not ipid:                          # 0 or None -> no insurer
+        if ipid is None or ipid == 0:        # 0 or None -> no insurer
             ungroupable.append(line)
             continue
         g = groups.setdefault(ipid, InsurerGroup(insurance_profile_id=ipid))
