@@ -55,3 +55,13 @@ def test_error_status_on_exception():
     hook.before_tool(Evt("get_unbilled_services"))
     hook.after_tool(Evt("get_unbilled_services", exception=RuntimeError("boom")))
     assert api.actions[-1]["status"] == "error"
+
+def test_same_tool_called_twice_logs_both():
+    api = FakeApi()
+    hook = BillingAuditHook(api, run_id=1, actor="supervisor", state=AuditState())
+    hook.before_tool(Evt("fetch_data"))
+    hook.after_tool(Evt("fetch_data"))
+    hook.before_tool(Evt("fetch_data"))
+    hook.after_tool(Evt("fetch_data"))
+    assert len(api.actions) == 2
+    assert {a["sequence"] for a in api.actions} == {1, 2}

@@ -54,7 +54,7 @@ class BillingAuditHook(HookProvider):
         self._run_id = run_id
         self._actor = actor
         self._state = state
-        self._pending: dict[str, int] = {}  # tool name -> sequence (paired before/after)
+        self._pending: dict[str, list[int]] = {}  # tool name -> stack of sequences (paired before/after)
 
     def register_hooks(self, registry: HookRegistry) -> None:
         registry.add_callback(BeforeToolCallEvent, self.before_tool)
@@ -63,13 +63,14 @@ class BillingAuditHook(HookProvider):
     def before_tool(self, event: BeforeToolCallEvent) -> None:
         name = event.tool_use["name"]
         seq = self._state.next_sequence()
-        self._pending[name] = seq
+        self._pending.setdefault(name, []).append(seq)
         self._state.mark_start(seq)
         self._state.push(seq)               # this call becomes the parent of nested calls
 
     def after_tool(self, event: AfterToolCallEvent) -> None:
         name = event.tool_use["name"]
-        seq = self._pending.pop(name, self._state.next_sequence())
+        stack = self._pending.get(name)
+        seq = stack.pop() if stack else self._state.next_sequence()
         self._state.pop()                   # remove self; stack top is now the enclosing call
         parent = self._state.current_parent()
         status = "error" if event.exception is not None else "success"
