@@ -43,9 +43,10 @@ class HttpBillingApi:
         return r.json()
 
     def close_run(self, run_id, status, summary=None, error_message=None):
-        r = self._http.patch(f"/agent/runs/{run_id}", headers=self._run_headers(run_id), json={
-            "status": status, "summary": summary, "errorMessage": error_message,
-        })
+        body: dict = {"status": status}
+        if summary is not None:       body["summary"] = summary
+        if error_message is not None: body["errorMessage"] = error_message
+        r = self._http.patch(f"/agent/runs/{run_id}", headers=self._run_headers(run_id), json=body)
         r.raise_for_status()
         return r.json()
 
@@ -53,21 +54,28 @@ class HttpBillingApi:
                       parent_sequence=None, tool_name=None, input=None, output=None,
                       decision_rationale=None, status="success",
                       error_message=None, model_step_latency_ms=None):
-        r = self._http.post("/agent/actions", headers=self._run_headers(run_id), json={
-            "sequence": sequence, "actionType": action_type, "toolName": tool_name,
-            "input": input, "output": output, "decisionRationale": decision_rationale,
-            "modelStepLatencyMs": model_step_latency_ms, "status": status,
-            "errorMessage": error_message, "actor": actor, "parentSequence": parent_sequence,
-        })
+        body: dict = {
+            "sequence": sequence, "actionType": action_type,
+            "status": status, "actor": actor,
+        }
+        if tool_name is not None:       body["toolName"] = tool_name
+        if input is not None:           body["input"] = input
+        if output is not None:          body["output"] = output
+        if decision_rationale is not None: body["decisionRationale"] = decision_rationale
+        if model_step_latency_ms is not None: body["modelStepLatencyMs"] = model_step_latency_ms
+        if error_message is not None:   body["errorMessage"] = error_message
+        if parent_sequence is not None: body["parentSequence"] = parent_sequence
+        r = self._http.post("/agent/actions", headers=self._run_headers(run_id), json=body)
         r.raise_for_status()
         return r.json()
 
     def human_review(self, run_id, reason, severity, reference_type=None,
                      reference_id=None, context=None):
-        r = self._http.post("/agent/human-review", headers=self._run_headers(run_id), json={
-            "reason": reason, "severity": severity, "referenceType": reference_type,
-            "referenceId": reference_id, "context": context,
-        })
+        body: dict = {"reason": reason, "severity": severity}
+        if reference_type is not None: body["referenceType"] = reference_type
+        if reference_id is not None:   body["referenceId"] = reference_id
+        if context is not None:        body["context"] = context
+        r = self._http.post("/agent/human-review", headers=self._run_headers(run_id), json=body)
         r.raise_for_status()
         return r.json()
 

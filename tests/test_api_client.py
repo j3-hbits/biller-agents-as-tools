@@ -53,3 +53,16 @@ def test_append_action_sends_actor_and_parent():
     assert body["actor"] == "batcher_subagent"
     assert body["parentSequence"] == 1
     assert body["toolName"] == "create_invoices"
+
+def test_list_batches_routes_correctly():
+    paths = []
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(200, json={"batches": []})
+
+    api = _client_with(handler)
+    api.list_batches(run_id=999)
+    api.list_batches(run_id=999, batch_id=8001)
+
+    assert paths[0] == "/tools/billing/batches"
+    assert paths[1] == "/tools/billing/batches/8001"
