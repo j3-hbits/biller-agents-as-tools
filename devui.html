@@ -90,78 +90,53 @@ body {
 #status-text { color: #93c5fd; }
 #status-run-id { color: #334155; margin-left: auto; font-size: 10px; }
 
-/* ── swimlane table ──────────────────────────────────────────────────────── */
-#swimlane-wrap {
+/* ── event log ───────────────────────────────────────────────────────────── */
+#event-log {
   display: none;
+  background: #070c17;
+  border: 1px solid #1e3a5f;
+  border-radius: 7px;
   margin-bottom: 16px;
-  border: 1px solid #1e2d40;
-  border-radius: 10px;
-  overflow: hidden;
+  max-height: 420px;
+  overflow-y: auto;
 }
-#swimlane-wrap.visible { display: block; }
-#swimlane { width: 100%; border-collapse: collapse; }
+#event-log.visible { display: block; }
 
-/* header row */
-#swimlane thead th {
-  padding: 10px 10px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-bottom: 1px solid #1e2d40;
-}
-th.col-time       { background: #0b0f1a; color: #334155; width: 62px; text-align: right; padding-right: 12px; }
-th.col-supervisor { background: #0d1f3c; color: #7dd3fc; border-left: 1px solid #1e2d40; }
-th.col-unbilled   { background: #0a1f14; color: #4ade80; border-left: 1px solid #1e2d40; }
-th.col-batcher    { background: #180f2e; color: #a78bfa; border-left: 1px solid #1e2d40; }
-th.col-scrubber   { background: #1e1508; color: #f59e0b; border-left: 1px solid #1e2d40; }
-
-/* body cells */
-#swimlane tbody td { border-bottom: 1px solid #0f1420; padding: 8px 8px; vertical-align: top; }
-td.cell-time       { background: #0b0f1a; color: #334155; font-size: 10px; text-align: right; padding-right: 12px; padding-top: 13px; width: 62px; }
-td.cell-supervisor { background: #090f1c; border-left: 1px solid #141f35; }
-td.cell-unbilled   { background: #060f09; border-left: 1px solid #0f1f11; }
-td.cell-batcher    { background: #0d0916; border-left: 1px solid #1a0f2a; }
-td.cell-scrubber   { background: #0f0b05; border-left: 1px solid #1e1408; }
-
-/* active column: pulsing left border on the last row's active cell */
-td.cell-supervisor.cell-active { position: relative; border-left: 2px solid #3b82f6 !important; animation: colPulse 1.4s ease-in-out infinite; }
-td.cell-unbilled.cell-active   { position: relative; border-left: 2px solid #4ade80 !important; animation: colPulse 1.4s ease-in-out infinite; }
-td.cell-batcher.cell-active    { position: relative; border-left: 2px solid #a78bfa !important; animation: colPulse 1.4s ease-in-out infinite; }
-td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59e0b !important; animation: colPulse 1.4s ease-in-out infinite; }
-@keyframes colPulse { 0%,100%{opacity:1} 50%{opacity:.25} }
-
-/* ── event card (inside a td) ────────────────────────────────────────────── */
-.event-card {
-  border-radius: 5px;
-  padding: 7px 9px;
-  line-height: 1.55;
-  animation: fadeSlideIn 0.3s ease forwards;
-  opacity: 0;
-}
 @keyframes fadeSlideIn {
-  from { opacity:0; transform: translateY(5px); }
+  from { opacity:0; transform: translateY(4px); }
   to   { opacity:1; transform: translateY(0); }
 }
-.ev-supervisor { background: #0d1f3c; border: 1px solid #1e4080; }
-.ev-unbilled   { background: #0a1f14; border: 1px solid #14532d; }
-.ev-batcher    { background: #180f2e; border: 1px solid #3b0764; }
-.ev-scrubber   { background: #1e1508; border: 1px solid #78350f; }
+.el-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #0d1220;
+  animation: fadeSlideIn 0.22s ease forwards;
+  opacity: 0;
+}
+.el-row:last-child { border-bottom: none; }
 
-.ev-tool { font-weight: 700; font-size: 10px; display: block; margin-bottom: 3px; }
-.ev-tool.supervisor { color: #7dd3fc; }
-.ev-tool.unbilled   { color: #4ade80; }
-.ev-tool.batcher    { color: #a78bfa; }
-.ev-tool.scrubber   { color: #f59e0b; }
+.el-pill {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 3px 8px; border-radius: 3px;
+  flex-shrink: 0; white-space: nowrap;
+}
+.el-pill.supervisor { background: #0d1f3c; color: #7dd3fc; border: 1px solid #1e4080; }
+.el-pill.unbilled   { background: #0a1f14; color: #4ade80; border: 1px solid #14532d; }
+.el-pill.batcher    { background: #180f2e; color: #a78bfa; border: 1px solid #3b0764; }
+.el-pill.scrubber   { background: #1e1508; color: #f59e0b; border: 1px solid #78350f; }
 
-.ev-callout { color: #94a3b8; font-size: 10px; display: block; margin-bottom: 4px; }
-.ev-callout strong { color: #e2e8f0; }
-
-.ev-meta { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-.ev-latency { color: #475569; font-size: 9px; }
-.ev-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
-.ev-badge.success { background: #14532d; color: #4ade80; }
-.ev-badge.error   { background: #7f1d1d; color: #f87171; }
+.el-tool    { font-size: 13px; font-weight: 600; color: #cbd5e1; flex-shrink: 0; }
+.el-arrow   { font-size: 11px; color: #1e3a5f; flex-shrink: 0; }
+.el-callout { font-size: 12px; color: #475569; flex: 1; min-width: 0; }
+.el-callout strong { color: #94a3b8; }
+.el-spacer  { flex: 1; }
+.el-badge   { font-size: 9px; padding: 1px 6px; border-radius: 3px; font-weight: 600; flex-shrink: 0; }
+.el-badge.success { background: #14532d; color: #4ade80; }
+.el-badge.error   { background: #7f1d1d; color: #f87171; }
+.el-latency { color: #334155; font-size: 9px; flex-shrink: 0; }
+.el-time    { color: #1e2d40; font-size: 9px; flex-shrink: 0; }
 
 /* ── summary panel ───────────────────────────────────────────────────────── */
 #summary-panel {
@@ -226,70 +201,6 @@ td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59
   margin-top: 12px; white-space: pre-wrap;
 }
 
-/* ── call flow (sequence diagram) ────────────────────────────────────────── */
-#call-flow {
-  display: none;
-  background: #0f1623;
-  border: 1px solid #1e3a5f;
-  border-radius: 7px;
-  padding: 10px 16px 6px;
-  margin-bottom: 16px;
-  font-size: 11px;
-}
-#call-flow.visible { display: block; }
-.cf-group + .cf-group { border-top: 1px solid #111827; margin-top: 2px; padding-top: 2px; }
-
-/* call / return / work rows */
-.cf-row, .cf-work, .cf-submit {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 0;
-  animation: fadeSlideIn 0.3s ease forwards;
-  opacity: 0;
-}
-.cf-work { padding-left: 22px; }
-
-/* icon column */
-.cf-icon { font-size: 9px; width: 10px; flex-shrink: 0; color: #334155; }
-.cf-row.cf-call   .cf-icon { color: #3b82f6; }
-.cf-row.cf-return .cf-icon { color: #475569; }
-.cf-submit        .cf-icon { color: #7dd3fc; }
-.cf-work          .cf-icon { color: #334155; font-size: 7px; }
-
-/* agent pills */
-.cf-node {
-  font-weight: 700; font-size: 10px; text-transform: uppercase;
-  letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; white-space: nowrap;
-}
-.cf-node.supervisor { background: #0d1f3c; color: #7dd3fc; border: 1px solid #1e4080; }
-.cf-node.unbilled   { background: #0a1f14; color: #4ade80; border: 1px solid #14532d; }
-.cf-node.batcher    { background: #180f2e; color: #a78bfa; border: 1px solid #3b0764; }
-.cf-node.scrubber   { background: #1e1508; color: #f59e0b; border: 1px solid #78350f; }
-
-/* arrow line between nodes — stretches to fill space */
-.cf-arrow {
-  flex: 1; text-align: center; font-size: 11px; letter-spacing: -1px;
-  color: #1e3a5f; user-select: none; min-width: 40px; max-width: 120px;
-}
-.cf-row.cf-call   .cf-arrow { color: #1e3a5f; }
-.cf-row.cf-return .cf-arrow { color: #1e3a5f; }
-
-/* labels */
-.cf-tool   { color: #64748b; font-size: 10px; font-weight: 600; }
-.cf-callout-inline { color: #94a3b8; font-size: 10px; }
-.cf-callout-inline strong { color: #cbd5e1; }
-.cf-detail { color: #64748b; font-size: 10px; font-style: italic; }
-
-/* ── dispatch rows (actor-change indicators inside swimlane) ─────────────── */
-tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
-.dispatch-from { float: right; font-size: 11px; opacity: 0.45; }
-.dispatch-to   { font-size: 9px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
-.dispatch-from.supervisor, .dispatch-to.supervisor { color: #7dd3fc; }
-.dispatch-from.unbilled,   .dispatch-to.unbilled   { color: #4ade80; }
-.dispatch-from.batcher,    .dispatch-to.batcher    { color: #a78bfa; }
-.dispatch-from.scrubber,   .dispatch-to.scrubber   { color: #f59e0b; }
-
 /* ── live graph zone ──────────────────────────────────────────────────────── */
 #flow-graph {
   display: none;
@@ -313,7 +224,7 @@ tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
   border-left: 1px solid #1e3a5f;
   border-right: 1px solid #1e3a5f;
   font-size: 10px;
-  margin-bottom: 0; /* zero gap intentional — divider butts against #call-flow */
+  margin-bottom: 0;
 }
 #graph-divider.visible { display: flex; }
 #gd-elapsed { color: #334155; }
@@ -362,24 +273,8 @@ tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
   <span id="gd-events">0 events</span>
 </div>
 
-<!-- Call flow (sequence diagram) -->
-<div id="call-flow"><div id="cf-body"></div></div>
-
-<!-- Swimlane -->
-<div id="swimlane-wrap">
-  <table id="swimlane">
-    <thead>
-      <tr>
-        <th class="col-time">T+</th>
-        <th class="col-supervisor">Supervisor</th>
-        <th class="col-unbilled">Unbilled</th>
-        <th class="col-batcher">Batcher</th>
-        <th class="col-scrubber">Scrubber</th>
-      </tr>
-    </thead>
-    <tbody id="swimlane-body"></tbody>
-  </table>
-</div>
+<!-- Linear event log -->
+<div id="event-log"></div>
 
 <!-- Summary -->
 <div id="summary-panel">
@@ -413,9 +308,6 @@ let currentRunId     = null;
 let pollInterval     = null;
 let renderedSeqs     = new Set();  // prevents double-rendering (replaces lastSeq)
 let runStartTs       = null;
-let activeRowCols    = [];         // td elements with cell-active class
-let lastRenderedActor = null;      // for dispatch rows in swimlane
-let cfOpenGroups     = {};         // agentName → { group, workArea, returnAdded }
 
 // ── graph state ────────────────────────────────────────────────────────────
 let GRAPH_COORDS     = {};         // nodeId → { x, y } — recomputed on drawGraph/resize
@@ -704,125 +596,28 @@ const AGENT_TO_TOOL = {
   scrubber_subagent: 'scrub_tool',
 };
 
-function cfNode(actor) {
-  const el = document.createElement('span');
-  el.className = `cf-node ${actorClass(actor)}`;
-  el.textContent = actorLabel(actor);
-  return el;
-}
-
-function cfMakeRow(type, fromActor, toActor) {
-  // type: 'call' | 'return'
-  // call:   ▶ [Supervisor] ──→ [Subagent]
-  // return: ◀ [Supervisor] ←── [Subagent]
-  const row = document.createElement('div');
-  row.className = `cf-row cf-${type}`;
-
-  const icon = document.createElement('span');
-  icon.className = 'cf-icon';
-  icon.textContent = type === 'call' ? '▶' : '◀';
-  row.appendChild(icon);
-
-  // For CALL:   left=from(supervisor), arrow=──→, right=to(subagent)
-  // For RETURN: left=to(supervisor),   arrow=←──, right=from(subagent)
-  const leftActor  = type === 'call' ? fromActor : toActor;
-  const rightActor = type === 'call' ? toActor   : fromActor;
-  const arrowText  = type === 'call' ? '────────────→' : '←────────────';
-
-  row.appendChild(cfNode(leftActor));
-
-  const arrow = document.createElement('span');
-  arrow.className = 'cf-arrow';
-  arrow.textContent = arrowText;
-  row.appendChild(arrow);
-
-  row.appendChild(cfNode(rightActor));
-  return row;
-}
-
-function updateCallFlow(ev) {
-  const flow = document.getElementById('call-flow');
-  const body = document.getElementById('cf-body');
-  flow.classList.add('visible');
-
-  if (ev.actor === 'supervisor') {
-    if (SUBAGENTS.includes(ev.toolName)) {
-      // ── supervisor dispatching a subagent ──────────────────────────
-      const group = document.createElement('div');
-      group.className = 'cf-group';
-      body.appendChild(group);
-
-      group.appendChild(cfMakeRow('call', 'supervisor', ev.toolName));
-
-      const workArea = document.createElement('div');
-      workArea.className = 'cf-work-area';
-      group.appendChild(workArea);
-
-      cfOpenGroups[ev.toolName] = { group, workArea, returnAdded: false };
-
-    } else if (ev.toolName === 'submit_for_review') {
-      // ── final supervisor action ────────────────────────────────────
-      const row = document.createElement('div');
-      row.className = 'cf-submit';
-      const icon = document.createElement('span');
-      icon.className = 'cf-icon'; icon.textContent = '◉';
-      row.appendChild(icon);
-      row.appendChild(cfNode('supervisor'));
-      const arrow = document.createElement('span');
-      arrow.className = 'cf-arrow'; arrow.textContent = '────────────→';
-      row.appendChild(arrow);
-      const label = document.createElement('span');
-      label.className = 'cf-tool'; label.textContent = 'submit_for_review';
-      row.appendChild(label);
-      const sev = (ev.input && typeof ev.input === 'object') ? ev.input.severity : null;
-      if (sev) {
-        const d = document.createElement('span');
-        d.className = 'cf-detail';
-        d.innerHTML = `severity: <strong>${_esc(sev)}</strong>`;
-        row.appendChild(d);
-      }
-      body.appendChild(row);
-    }
-
-  } else if (SUBAGENTS.includes(ev.actor)) {
-    // ── subagent doing work ────────────────────────────────────────────
-    const state = cfOpenGroups[ev.actor];
-    if (!state) return;
-
-    // Work row: indented tool call + callout
-    const workRow = document.createElement('div');
-    workRow.className = 'cf-work';
-    const dot = document.createElement('span');
-    dot.className = 'cf-icon'; dot.textContent = '·';
-    workRow.appendChild(dot);
-    const toolSpan = document.createElement('span');
-    toolSpan.className = `cf-tool`;
-    toolSpan.textContent = ev.toolName || '—';
-    workRow.appendChild(toolSpan);
-    if (ev.output) {
-      const co = document.createElement('span');
-      co.className = 'cf-callout-inline';
-      co.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
-      workRow.appendChild(co);
-      const badge = document.createElement('span');
-      badge.className = `ev-badge ${ev.status === 'error' ? 'error' : 'success'}`;
-      badge.textContent = ev.status === 'error' ? '✗' : '✓';
-      workRow.appendChild(badge);
-    }
-    state.workArea.appendChild(workRow);
-
-    // Return row: show once we have output from the subagent's tool
-    if (ev.output && !state.returnAdded) {
-      const retRow = cfMakeRow('return', ev.actor, 'supervisor');
-      const co = document.createElement('span');
-      co.className = 'cf-callout-inline';
-      co.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
-      retRow.appendChild(co);
-      state.workArea.appendChild(retRow);
-      state.returnAdded = true;
-      delete cfOpenGroups[ev.actor];
-    }
+// ── output text extraction ────────────────────────────────────────────────
+// Strands wraps tool results as {toolUseId, status, content:[{text:'...'}]}
+function _evOutput(o) {
+  if (!o) return '';
+  if (typeof o === 'string') return o;
+  if (Array.isArray(o.content)) {
+    return o.content.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
   }
+  if (Array.isArray(o)) {
+    return o.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
+  }
+  if (typeof o.text  === 'string') return o.text;
+  if (typeof o.repr  === 'string') return o.repr;
+  return '';
+}
+
+function actorPill(actor) {
+  if (actor === 'supervisor')        return 'SUP';
+  if (actor === 'unbilled_subagent') return 'UNB';
+  if (actor === 'batcher_subagent')  return 'BAT';
+  if (actor === 'scrubber_subagent') return 'SCR';
+  return actor.slice(0, 3).toUpperCase();
 }
 
 // ── graph animation driver ────────────────────────────────────────────────
@@ -864,45 +659,9 @@ function updateGraphAnimation(ev) {
   }
 }
 
-// ── dispatch rows ──────────────────────────────────────────────────────────
-function addDispatchRow(fromActor, toActor) {
-  const tbody   = document.getElementById('swimlane-body');
-  const tr      = document.createElement('tr');
-  tr.className  = 'dispatch-row';
-
-  const tdTime  = document.createElement('td');
-  tdTime.className = 'cell-time';
-  tr.appendChild(tdTime);
-
-  const fromCls = actorClass(fromActor);
-  const toCls   = actorClass(toActor);
-
-  ACTOR_ORDER.forEach(actor => {
-    const td  = document.createElement('td');
-    td.className = `cell-${actorClass(actor)}`;
-
-    if (actor === fromActor) {
-      const span = document.createElement('span');
-      span.className = `dispatch-from ${fromCls}`;
-      span.textContent = '──→';
-      td.appendChild(span);
-    } else if (actor === toActor) {
-      const span = document.createElement('span');
-      span.className = `dispatch-to ${toCls}`;
-      span.textContent = `▸ ${actorLabel(toActor)}`;
-      td.appendChild(span);
-    }
-
-    tr.appendChild(td);
-  });
-
-  tbody.appendChild(tr);
-}
-
 // ── data callout extraction ────────────────────────────────────────────────
 function extractCallout(toolName, input, output) {
-  const out = typeof output === 'string' ? output
-            : output != null ? JSON.stringify(output) : '';
+  const out = _evOutput(output);
   const inp = (typeof input === 'object' && input !== null) ? input : {};
 
   if (toolName === 'fetch_unbilled_tool') {
@@ -946,82 +705,71 @@ function formatRelTime(ts, startTs) {
 
 // ── event rendering ────────────────────────────────────────────────────────
 function renderEvent(ev) {
-  updateCallFlow(ev);
   updateGraphAnimation(ev);
   runEventCount++;
   document.getElementById('gd-events').textContent = `${runEventCount} event${runEventCount === 1 ? '' : 's'}`;
   updateDividerAgent(ev);
 
-  const tbody = document.getElementById('swimlane-body');
-
-  // Dispatch row: thin indicator row showing the handoff between agents
-  if (lastRenderedActor !== null && lastRenderedActor !== ev.actor) {
-    addDispatchRow(lastRenderedActor, ev.actor);
-  }
-  lastRenderedActor = ev.actor;
-
-  const tr = document.createElement('tr');
+  const log = document.getElementById('event-log');
   const cls = actorClass(ev.actor);
+  const isDispatch = ev.actor === 'supervisor' && SUBAGENTS.includes(ev.toolName);
 
-  // T+ cell
-  const tdTime = document.createElement('td');
-  tdTime.className = 'cell-time';
-  tdTime.textContent = formatRelTime(ev.ts, runStartTs);
-  tr.appendChild(tdTime);
+  const row = document.createElement('div');
+  row.className = 'el-row';
 
-  // Clear previous active-column markers
-  clearActiveColumns();
+  // Actor pill
+  const pill = document.createElement('span');
+  pill.className = `el-pill ${cls}`;
+  pill.textContent = actorPill(ev.actor);
+  row.appendChild(pill);
 
-  // One td per actor column
-  ACTOR_ORDER.forEach(actor => {
-    const td = document.createElement('td');
-    const colCls = actorClass(actor);
-    td.className = `cell-${colCls}`;
+  // Tool / action name
+  const tool = document.createElement('span');
+  tool.className = 'el-tool';
+  tool.textContent = ev.toolName || ev.actionType || '—';
+  row.appendChild(tool);
 
-    if (ev.actor === actor) {
-      // Build the event card
-      const card = document.createElement('div');
-      card.className = `event-card ev-${cls}`;
+  // Arrow hint for supervisor-→-subagent dispatches
+  if (isDispatch) {
+    const arrow = document.createElement('span');
+    arrow.className = 'el-arrow';
+    arrow.textContent = '→';
+    row.appendChild(arrow);
+  }
 
-      const toolLabel = document.createElement('span');
-      toolLabel.className = `ev-tool ${cls}`;
-      toolLabel.textContent = ev.toolName || ev.actionType || '—';
-      card.appendChild(toolLabel);
+  // Callout: result summary
+  const calloutHtml = extractCallout(ev.toolName, ev.input, ev.output);
+  if (calloutHtml) {
+    const co = document.createElement('span');
+    co.className = 'el-callout';
+    co.innerHTML = calloutHtml;
+    row.appendChild(co);
+  }
 
-      const callout = document.createElement('span');
-      callout.className = 'ev-callout';
-      callout.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
-      card.appendChild(callout);
+  // Push badge + latency + time to the right
+  const sp = document.createElement('span'); sp.className = 'el-spacer'; row.appendChild(sp);
 
-      const meta = document.createElement('div');
-      meta.className = 'ev-meta';
-      const latEl = document.createElement('span');
-      latEl.className = 'ev-latency';
-      latEl.textContent = ev.modelStepLatencyMs != null ? `${ev.modelStepLatencyMs}ms` : `seq:${ev.sequence}`;
-      meta.appendChild(latEl);
-      const badgeEl = document.createElement('span');
-      badgeEl.className = `ev-badge ${ev.status === 'error' ? 'error' : 'success'}`;
-      badgeEl.textContent = ev.status === 'error' ? '✗ error' : '✓';
-      meta.appendChild(badgeEl);
-      card.appendChild(meta);
+  const badge = document.createElement('span');
+  badge.className = `el-badge ${ev.status === 'error' ? 'error' : 'success'}`;
+  badge.textContent = ev.status === 'error' ? '✗' : '✓';
+  row.appendChild(badge);
 
-      td.appendChild(card);
+  if (ev.modelStepLatencyMs != null) {
+    const lat = document.createElement('span');
+    lat.className = 'el-latency';
+    lat.textContent = ev.modelStepLatencyMs < 1000
+      ? `${ev.modelStepLatencyMs}ms`
+      : `${(ev.modelStepLatencyMs / 1000).toFixed(1)}s`;
+    row.appendChild(lat);
+  }
 
-      // Mark as active column (running indicator)
-      td.classList.add('cell-active');
-      activeRowCols.push(td);
-    }
+  const time = document.createElement('span');
+  time.className = 'el-time';
+  time.textContent = formatRelTime(ev.ts, runStartTs);
+  row.appendChild(time);
 
-    tr.appendChild(td);
-  });
-
-  tbody.appendChild(tr);
-  tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function clearActiveColumns() {
-  activeRowCols.forEach(td => td.classList.remove('cell-active'));
-  activeRowCols = [];
+  log.appendChild(row);
+  row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ── divider bar updates ───────────────────────────────────────────────────
@@ -1083,8 +831,6 @@ function updateStatusBar(data) {
 
 // ── summary panel ──────────────────────────────────────────────────────────
 function showSummary(data) {
-  clearActiveColumns();
-  cfOpenGroups = {};   // close any groups still pending on run completion/failure
   setAllIdle();        // return graph to dim base state
   stopDividerTimer();
   const elapsed = runStartTs ? ((Date.now() / 1000) - runStartTs).toFixed(1) : '—';
@@ -1092,32 +838,13 @@ function showSummary(data) {
   document.getElementById('gd-agent').textContent   = data.status === 'complete' ? '✓ complete' : '✗ failed';
   document.getElementById('gd-agent').style.color   = data.status === 'complete' ? '#4ade80' : '#f87171';
 
-  // Helper: extract plain text from ev.output.
-  // Strands stores tool results as {toolUseId, status, content:[{text:'...'}]}
-  function _evOut(ev) {
-    const o = ev.output;
-    if (!o) return '';
-    if (typeof o === 'string') return o;
-    // Strands ToolResult: { content: [{text:'...'}] }
-    if (Array.isArray(o.content)) {
-      return o.content.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
-    }
-    // Bare content-block array: [{type:'text', text:'...'}]
-    if (Array.isArray(o)) {
-      return o.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
-    }
-    if (typeof o.text   === 'string') return o.text;
-    if (typeof o.repr   === 'string') return o.repr;
-    return '';
-  }
-
   let lines = '—', batches = '—', errors = '—', severity = '—';
   const scrubBatchLines = [];   // "Batch #N: X error(s) — categories: ..."
   const scrubErrorRows  = [];   // individual JSON objects (only if API returns them)
   let   scrubAnalysis   = '';   // scrubber agent's LLM written summary
 
   for (const ev of (data.events ?? [])) {
-    const out = _evOut(ev);
+    const out = _evOutput(ev.output);
     if (ev.toolName === 'fetch_unbilled_tool') {
       const m = out.match(/(\d+) unbilled/);  if (m) lines = m[1];
     }
@@ -1282,20 +1009,16 @@ async function startRun() {
 
   // Reset UI
   document.getElementById('run-btn').disabled = true;
-  document.getElementById('swimlane-body').innerHTML = '';
   document.getElementById('summary-panel').classList.remove('visible');
   document.getElementById('error-text').style.display = 'none';
   document.getElementById('summary-text').textContent = '';
   const _sel = document.getElementById('scrub-error-list');
   _sel.style.display = 'none'; _sel.innerHTML = '';
-  document.getElementById('swimlane-wrap').classList.add('visible');
-  clearActiveColumns();
-  // Reset call flow
-  document.getElementById('cf-body').innerHTML = '';
-  document.getElementById('call-flow').classList.remove('visible');
-  cfOpenGroups      = {};
-  renderedSeqs      = new Set();
-  lastRenderedActor = null;
+  // Reset event log
+  const _log = document.getElementById('event-log');
+  _log.innerHTML = '';
+  _log.classList.add('visible');
+  renderedSeqs = new Set();
 
   // Reset + show graph
   activeGlowEls = {};
