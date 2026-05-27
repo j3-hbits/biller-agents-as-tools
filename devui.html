@@ -270,7 +270,7 @@ tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
   border-left: 1px solid #1e3a5f;
   border-right: 1px solid #1e3a5f;
   font-size: 10px;
-  margin-bottom: 0;
+  margin-bottom: 0; /* zero gap intentional — divider butts against #call-flow */
 }
 #graph-divider.visible { display: flex; }
 #gd-elapsed { color: #334155; }
@@ -308,11 +308,11 @@ tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
   <span id="status-run-id"></span>
 </div>
 
-<!-- Live flow graph -->
+<!-- Live flow graph (shown/reset by startRun() — wired in Task 5) -->
 <div id="flow-graph">
   <svg id="graph-svg" width="100%" height="160" aria-hidden="true"></svg>
 </div>
-<!-- Graph / log divider -->
+<!-- Graph / log divider (shown/reset by startRun() — wired in Task 5) -->
 <div id="graph-divider">
   <span id="gd-elapsed">⏱ —</span>
   <span id="gd-agent">—</span>
