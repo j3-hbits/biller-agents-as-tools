@@ -398,7 +398,8 @@ function updateStatusBar(data) {
   const dot  = document.getElementById('status-dot');
   const text = document.getElementById('status-text');
   if (data.status === 'running') {
-    const last = data.events[data.events.length - 1];
+    const events = data.events ?? [];
+    const last = events[events.length - 1];
     const desc = last ? `${last.actor} → ${last.toolName || last.actionType}` : 'running…';
     text.textContent = desc;
     dot.className = 'pulse';
@@ -439,9 +440,15 @@ function showSummary(data) {
 
   const sevEl = document.getElementById('stat-severity');
   const sevMap = { low: 'sev-low', medium: 'sev-medium', high: 'sev-high' };
-  sevEl.innerHTML = severity !== '—'
-    ? `<span class="sev-badge ${sevMap[severity] || 'sev-medium'}">${severity}</span>`
-    : '—';
+  if (severity !== '—') {
+    const badge = document.createElement('span');
+    badge.className = `sev-badge ${sevMap[severity] || 'sev-medium'}`;
+    badge.textContent = severity;
+    sevEl.textContent = '';
+    sevEl.appendChild(badge);
+  } else {
+    sevEl.textContent = '—';
+  }
 
   const panel = document.getElementById('summary-panel');
   if (data.status === 'complete') {
@@ -460,27 +467,32 @@ function showSummary(data) {
 function startPolling(runId) {
   lastSeq = 0;
   pollInterval = setInterval(async () => {
-    let data;
     try {
-      data = await fetch(`/events/${runId}`).then(r => r.json());
+      let data;
+      try {
+        data = await fetch(`/events/${runId}`).then(r => r.json());
+      } catch (e) {
+        document.getElementById('status-text').textContent = 'Connection error — retrying…';
+        return;
+      }
+
+      const events = data.events ?? [];
+      const newEvents = events.filter(e => e.sequence > lastSeq);
+      newEvents.forEach(ev => renderEvent(ev));
+      if (events.length) {
+        lastSeq = Math.max(...events.map(e => e.sequence));
+      }
+
+      updateStatusBar({ ...data, events });
+
+      if (data.status !== 'running') {
+        clearInterval(pollInterval);
+        pollInterval = null;
+        showSummary({ ...data, events });
+        document.getElementById('run-btn').disabled = false;
+      }
     } catch (e) {
-      document.getElementById('status-text').textContent = 'Connection error — retrying…';
-      return;
-    }
-
-    const newEvents = data.events.filter(e => e.sequence > lastSeq);
-    newEvents.forEach(ev => renderEvent(ev));
-    if (data.events.length) {
-      lastSeq = Math.max(...data.events.map(e => e.sequence));
-    }
-
-    updateStatusBar(data);
-
-    if (data.status !== 'running') {
-      clearInterval(pollInterval);
-      pollInterval = null;
-      showSummary(data);
-      document.getElementById('run-btn').disabled = false;
+      console.error('Poll loop error:', e);
     }
   }, 500);
 }
