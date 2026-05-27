@@ -123,7 +123,7 @@ def _run_worker(
         capturing.close_run(run_id, status="NeedsReview", summary=summary)
         run_store[run_id].status = "complete"
         run_store[run_id].summary = summary
-    except BaseException as exc:
+    except Exception as exc:
         log.exception("run_billing failed for run %d", run_id)
         try:
             capturing.close_run(run_id, status="Failed", error_message=str(exc))
@@ -131,7 +131,6 @@ def _run_worker(
             pass
         run_store[run_id].status = "failed"
         run_store[run_id].error = str(exc)
-        raise
 
 
 # ── endpoints ─────────────────────────────────────────────────────────────────

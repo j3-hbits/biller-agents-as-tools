@@ -296,7 +296,7 @@ function extractCallout(toolName, input, output) {
     return parts.length ? parts.join(' · ') : _esc(out).slice(0, 80);
   }
   if (toolName === 'scrub_tool') {
-    const m = out.match(/(\d+)/);
+    const m = out.match(/(\d+)\s+(?:scrub\s+)?error/i) || out.match(/errors?:\s*(\d+)/i);
     return m ? `<strong>${m[1]}</strong> scrub errors` : _esc(out).slice(0, 80);
   }
   if (toolName === 'submit_for_review') {
@@ -417,7 +417,7 @@ function showSummary(data) {
   clearActiveColumns();
 
   let lines = '—', batches = '—', errors = '—', severity = '—';
-  for (const ev of data.events) {
+  for (const ev of (data.events ?? [])) {
     const out = typeof ev.output === 'string' ? ev.output : '';
     if (ev.toolName === 'fetch_unbilled_tool') {
       const m = out.match(/(\d+) unbilled/);  if (m) lines = m[1];
@@ -426,7 +426,8 @@ function showSummary(data) {
       const m = out.match(/Created (\d+)/);   if (m) batches = m[1];
     }
     if (ev.toolName === 'scrub_tool') {
-      const m = out.match(/(\d+)/);           if (m) errors = m[1];
+      const m = out.match(/(\d+)\s+(?:scrub\s+)?error/i) || out.match(/errors?:\s*(\d+)/i);
+      if (m) errors = m[1];
     }
     if (ev.toolName === 'submit_for_review') {
       const inp = (typeof ev.input === 'object' && ev.input) ? ev.input : {};
@@ -499,6 +500,9 @@ function startPolling(runId) {
 
 // ── start run ──────────────────────────────────────────────────────────────
 async function startRun() {
+  // Clear any previous poll loop so a rapid second click doesn't double-poll
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+
   // Reset UI
   document.getElementById('run-btn').disabled = true;
   document.getElementById('swimlane-body').innerHTML = '';
