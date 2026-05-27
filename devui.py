@@ -136,7 +136,10 @@ def _run_worker(
 # ── endpoints ─────────────────────────────────────────────────────────────────
 
 async def get_index(request: Request) -> FileResponse:
-    return FileResponse(Path(__file__).parent / "devui.html")
+    return FileResponse(
+        Path(__file__).parent / "devui.html",
+        headers={"Cache-Control": "no-store, must-revalidate"},
+    )
 
 
 async def post_run(request: Request) -> JSONResponse:
@@ -148,7 +151,11 @@ async def post_run(request: Request) -> JSONResponse:
     except (KeyError, ValueError, TypeError) as exc:
         return JSONResponse({"error": f"Bad request: {exc}"}, status_code=400)
 
-    cfg = BillerConfig.from_env()
+    try:
+        cfg = BillerConfig.from_env()
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=500)
+
     real_api = HttpBillingApi(base_url=cfg.api_base_url, company_id=company_id)
     try:
         run_meta = real_api.open_run(
