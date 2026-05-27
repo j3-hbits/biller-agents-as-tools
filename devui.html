@@ -542,6 +542,101 @@ function _spawnParticle(fromId, toId, color) {
   setTimeout(() => { dot.remove(); path.remove(); }, 700);
 }
 
+// ── node glow / state ─────────────────────────────────────────────────────
+const NODE_COLORS = {
+  supervisor:        '#3b82f6',
+  unbilled_subagent: '#4ade80',
+  batcher_subagent:  '#a78bfa',
+  scrubber_subagent: '#f59e0b',
+  fetch_tool:        '#4ade80',
+  batch_tool:        '#a78bfa',
+  scrub_tool:        '#f59e0b',
+};
+const NODE_RADII = {
+  supervisor: 18, unbilled_subagent: 15, batcher_subagent: 15, scrubber_subagent: 15,
+};
+
+function setNodeActive(nodeId) {
+  const svg   = document.getElementById('graph-svg');
+  const nodeG = svg.querySelector(`[data-node="${nodeId}"]`);
+  if (nodeG) nodeG.setAttribute('opacity', '1');
+
+  if (activeGlowEls[nodeId]) return; // glow already present
+
+  const pos   = GRAPH_COORDS[nodeId];
+  if (!pos) return;
+  const r     = NODE_RADII[nodeId] || 15;
+  const color = NODE_COLORS[nodeId] || '#ffffff';
+
+  const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  glow.setAttribute('cx',           pos.x);
+  glow.setAttribute('cy',           pos.y);
+  glow.setAttribute('r',            r);
+  glow.setAttribute('fill',         'none');
+  glow.setAttribute('stroke',       color);
+  glow.setAttribute('stroke-width', '1.5');
+  glow.setAttribute('opacity',      '0.4');
+
+  const animR = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+  animR.setAttribute('attributeName', 'r');
+  animR.setAttribute('values',        `${r};${r + 7};${r}`);
+  animR.setAttribute('dur',           '1.6s');
+  animR.setAttribute('repeatCount',   'indefinite');
+  glow.appendChild(animR);
+
+  const animO = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+  animO.setAttribute('attributeName', 'opacity');
+  animO.setAttribute('values',        '0.45;0;0.45');
+  animO.setAttribute('dur',           '1.6s');
+  animO.setAttribute('repeatCount',   'indefinite');
+  glow.appendChild(animO);
+
+  svg.appendChild(glow);
+  activeGlowEls[nodeId] = glow;
+}
+
+function setNodeIdle(nodeId) {
+  if (activeGlowEls[nodeId]) {
+    activeGlowEls[nodeId].remove();
+    delete activeGlowEls[nodeId];
+  }
+  const svg   = document.getElementById('graph-svg');
+  const nodeG = svg.querySelector(`[data-node="${nodeId}"]`);
+  if (!nodeG) return;
+  // Restore default opacity based on node type
+  if (nodeId === 'supervisor') {
+    nodeG.setAttribute('opacity', '1');
+  } else if (nodeId.endsWith('_tool')) {
+    nodeG.setAttribute('opacity', '0.2');
+  } else {
+    nodeG.setAttribute('opacity', '0.35');
+  }
+}
+
+function setAllIdle() {
+  for (const id of Object.keys(activeGlowEls)) {
+    setNodeIdle(id);
+  }
+  // Also reset all subagent + tool nodes to dim
+  const svg = document.getElementById('graph-svg');
+  for (const id of ['unbilled_subagent','batcher_subagent','scrubber_subagent']) {
+    const g = svg.querySelector(`[data-node="${id}"]`);
+    if (g) g.setAttribute('opacity', '0.35');
+  }
+  for (const id of ['fetch_tool','batch_tool','scrub_tool']) {
+    const g = svg.querySelector(`[data-node="${id}"]`);
+    if (g) g.setAttribute('opacity', '0.2');
+  }
+}
+
+function flashNode(nodeId, color) {
+  const svg   = document.getElementById('graph-svg');
+  const nodeG = svg.querySelector(`[data-node="${nodeId}"]`);
+  if (!nodeG) return;
+  nodeG.setAttribute('opacity', '1');
+  setTimeout(() => setNodeIdle(nodeId), 800);
+}
+
 // ── call flow (sequence diagram) ───────────────────────────────────────────
 const SUBAGENTS = ['unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
 
