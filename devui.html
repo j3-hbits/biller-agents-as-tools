@@ -639,6 +639,11 @@ function flashNode(nodeId, color) {
 
 // ── call flow (sequence diagram) ───────────────────────────────────────────
 const SUBAGENTS = ['unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
+const AGENT_TO_TOOL = {
+  unbilled_subagent: 'fetch_tool',
+  batcher_subagent:  'batch_tool',
+  scrubber_subagent: 'scrub_tool',
+};
 
 function cfNode(actor) {
   const el = document.createElement('span');
@@ -761,6 +766,41 @@ function updateCallFlow(ev) {
   }
 }
 
+// ── graph animation driver ────────────────────────────────────────────────
+function updateGraphAnimation(ev) {
+  try {
+    if (ev.actor === 'supervisor') {
+      if (SUBAGENTS.includes(ev.toolName)) {
+        // Supervisor dispatched a subagent → blue particle down + activate node
+        fireParticle('supervisor', ev.toolName, '#3b82f6');
+        setNodeActive(ev.toolName);
+      } else if (ev.toolName === 'submit_for_review') {
+        // Final step — flash SUP gold
+        flashNode('supervisor', '#f59e0b');
+      }
+    } else if (SUBAGENTS.includes(ev.actor)) {
+      // Subagent called its tool → blue particle down, then green return chain
+      const toolId = AGENT_TO_TOOL[ev.actor];
+      if (toolId) {
+        // Activate tool box
+        const svg   = document.getElementById('graph-svg');
+        const toolG = svg.querySelector(`[data-node="${toolId}"]`);
+        if (toolG) toolG.setAttribute('opacity', '0.8');
+
+        // Call down
+        fireParticle(ev.actor, toolId, '#3b82f6');
+        // Return up (queued — fires after call particle)
+        fireParticle(toolId, ev.actor, '#4ade80');
+        fireParticle(ev.actor, 'supervisor', '#4ade80');
+        // Idle the subagent after the return completes (3 × 700ms = 2.1s)
+        setTimeout(() => setNodeIdle(ev.actor), 2200);
+      }
+    }
+  } catch (err) {
+    console.warn('updateGraphAnimation error:', err);
+  }
+}
+
 // ── dispatch rows ──────────────────────────────────────────────────────────
 function addDispatchRow(fromActor, toActor) {
   const tbody   = document.getElementById('swimlane-body');
@@ -844,6 +884,9 @@ function formatRelTime(ts, startTs) {
 // ── event rendering ────────────────────────────────────────────────────────
 function renderEvent(ev) {
   updateCallFlow(ev);
+  updateGraphAnimation(ev);
+  runEventCount++;
+  document.getElementById('gd-events').textContent = `${runEventCount} event${runEventCount === 1 ? '' : 's'}`;
 
   const tbody = document.getElementById('swimlane-body');
 
@@ -947,6 +990,7 @@ function updateStatusBar(data) {
 function showSummary(data) {
   clearActiveColumns();
   cfOpenGroups = {};   // close any groups still pending on run completion/failure
+  setAllIdle();        // return graph to dim base state
 
   let lines = '—', batches = '—', errors = '—', severity = '—';
   for (const ev of (data.events ?? [])) {
@@ -1050,9 +1094,17 @@ async function startRun() {
   renderedSeqs      = new Set();
   lastRenderedActor = null;
 
-  // Reset graph state (full reset happens in Task 5; partial reset here prevents stale data)
+  // Reset + show graph
   activeGlowEls = {};
+  animQueue.length = 0;
+  draining = false;
   runEventCount = 0;
+  document.getElementById('gd-elapsed').textContent = '⏱ 0s';
+  document.getElementById('gd-agent').textContent   = '—';
+  document.getElementById('gd-events').textContent  = '0 events';
+  document.getElementById('flow-graph').classList.add('visible');
+  document.getElementById('graph-divider').classList.add('visible');
+  drawGraph();
 
   showStatusBar('Starting run…');
 
@@ -1095,13 +1147,7 @@ async function startRun() {
   startPolling(runId);
 }
 
-// Draw graph once at startup so we can verify layout before any run
-// TODO Task 5: remove this — startRun() will call drawGraph() properly
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('flow-graph').classList.add('visible');
-  document.getElementById('graph-divider').classList.add('visible');
-  drawGraph();
-});
+
 </script>
 
 </body>
