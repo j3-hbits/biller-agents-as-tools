@@ -373,6 +373,11 @@ let activeRowCols    = [];         // td elements with cell-active class
 let lastRenderedActor = null;      // for dispatch rows in swimlane
 let cfOpenGroups     = {};         // agentName → { group, workArea, returnAdded }
 
+// ── graph state ────────────────────────────────────────────────────────────
+let GRAPH_COORDS     = {};         // nodeId → { x, y } — recomputed on drawGraph/resize
+let activeGlowEls   = {};         // nodeId → <circle> glow element in SVG
+let runEventCount   = 0;          // for divider bar event counter
+
 // ── actor helpers ──────────────────────────────────────────────────────────
 const ACTOR_ORDER = ['supervisor', 'unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
 
@@ -393,6 +398,92 @@ function actorLabel(actor) {
   };
   return LABELS[actor] || actor;
 }
+
+// ── graph drawing ──────────────────────────────────────────────────────────
+function computeGraphCoords() {
+  const svg = document.getElementById('graph-svg');
+  const w   = svg.clientWidth || 600;
+  const col1 = Math.round(w * 0.20);
+  const col2 = Math.round(w * 0.50);
+  const col3 = Math.round(w * 0.80);
+  return {
+    supervisor:        { x: col2, y: 28  },
+    unbilled_subagent: { x: col1, y: 90  },
+    batcher_subagent:  { x: col2, y: 90  },
+    scrubber_subagent: { x: col3, y: 90  },
+    fetch_tool:        { x: col1, y: 145 },
+    batch_tool:        { x: col2, y: 145 },
+    scrub_tool:        { x: col3, y: 145 },
+  };
+}
+
+function drawGraph() {
+  const svg = document.getElementById('graph-svg');
+  svg.innerHTML = '';
+  GRAPH_COORDS = computeGraphCoords();
+  const C = GRAPH_COORDS;
+
+  function el(tag, attrs, text) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // Static grey edges
+  const edgePairs = [
+    ['supervisor', 'unbilled_subagent'],
+    ['supervisor', 'batcher_subagent'],
+    ['supervisor', 'scrubber_subagent'],
+    ['unbilled_subagent', 'fetch_tool'],
+    ['batcher_subagent',  'batch_tool'],
+    ['scrubber_subagent', 'scrub_tool'],
+  ];
+  for (const [a, b] of edgePairs) {
+    svg.appendChild(el('line', {
+      x1: C[a].x, y1: C[a].y, x2: C[b].x, y2: C[b].y,
+      stroke: '#1e2d40', 'stroke-width': '1.5',
+    }));
+  }
+
+  // SUP node (always full opacity — orchestrator is always "present")
+  const supG = el('g', { 'data-node': 'supervisor' });
+  supG.appendChild(el('circle', { cx: C.supervisor.x, cy: C.supervisor.y, r: '18', fill: '#0d1f3c', stroke: '#3b82f6', 'stroke-width': '2' }));
+  supG.appendChild(el('text',   { x: C.supervisor.x, y: C.supervisor.y + 4, 'text-anchor': 'middle', fill: '#7dd3fc', 'font-size': '9', 'font-weight': 'bold' }, 'SUP'));
+  svg.appendChild(supG);
+
+  // Subagent nodes (dim when idle)
+  const subDefs = [
+    { id: 'unbilled_subagent', label: 'UNB', color: '#4ade80', bg: '#0a1f14', border: '#14532d' },
+    { id: 'batcher_subagent',  label: 'BAT', color: '#a78bfa', bg: '#180f2e', border: '#3b0764' },
+    { id: 'scrubber_subagent', label: 'SCR', color: '#f59e0b', bg: '#1e1508', border: '#78350f' },
+  ];
+  for (const n of subDefs) {
+    const g = el('g', { 'data-node': n.id, opacity: '0.35' });
+    g.appendChild(el('circle', { cx: C[n.id].x, cy: C[n.id].y, r: '15', fill: n.bg, stroke: n.border, 'stroke-width': '1.5' }));
+    g.appendChild(el('text',   { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '8', 'font-weight': 'bold' }, n.label));
+    svg.appendChild(g);
+  }
+
+  // Tool boxes (very dim when idle)
+  const toolDefs = [
+    { id: 'fetch_tool', label: 'fetch', color: '#4ade80', bg: '#060f09', border: '#14532d' },
+    { id: 'batch_tool', label: 'batch', color: '#a78bfa', bg: '#0d0916', border: '#3b0764' },
+    { id: 'scrub_tool', label: 'scrub', color: '#f59e0b', bg: '#100c04', border: '#78350f' },
+  ];
+  for (const n of toolDefs) {
+    const g = el('g', { 'data-node': n.id, opacity: '0.2' });
+    g.appendChild(el('rect', { x: C[n.id].x - 20, y: C[n.id].y - 10, width: '40', height: '20', rx: '4', fill: n.bg, stroke: n.border, 'stroke-width': '1' }));
+    g.appendChild(el('text', { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '7' }, n.label));
+    svg.appendChild(g);
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (document.getElementById('flow-graph').classList.contains('visible')) {
+    drawGraph();
+  }
+});
 
 // ── call flow (sequence diagram) ───────────────────────────────────────────
 const SUBAGENTS = ['unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
@@ -847,6 +938,14 @@ async function startRun() {
 
   startPolling(runId);
 }
+
+// Draw graph once at startup so we can verify layout before any run
+// TODO Task 5: remove this — startRun() will call drawGraph() properly
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('flow-graph').classList.add('visible');
+  document.getElementById('graph-divider').classList.add('visible');
+  drawGraph();
+});
 </script>
 
 </body>
