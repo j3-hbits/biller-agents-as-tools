@@ -123,7 +123,7 @@ def _run_worker(
         capturing.close_run(run_id, status="NeedsReview", summary=summary)
         run_store[run_id].status = "complete"
         run_store[run_id].summary = summary
-    except Exception as exc:
+    except BaseException as exc:
         log.exception("run_billing failed for run %d", run_id)
         try:
             capturing.close_run(run_id, status="Failed", error_message=str(exc))
@@ -131,6 +131,7 @@ def _run_worker(
             pass
         run_store[run_id].status = "failed"
         run_store[run_id].error = str(exc)
+        raise
 
 
 # ── endpoints ─────────────────────────────────────────────────────────────────
@@ -140,20 +141,27 @@ async def get_index(request: Request) -> FileResponse:
 
 
 async def post_run(request: Request) -> JSONResponse:
-    body = await request.json()
-    company_id = int(body["companyId"])
-    start_date = str(body["startDate"])
-    end_date = str(body["endDate"])
+    try:
+        body = await request.json()
+        company_id = int(body["companyId"])
+        start_date = str(body["startDate"])
+        end_date   = str(body["endDate"])
+    except (KeyError, ValueError, TypeError) as exc:
+        return JSONResponse({"error": f"Bad request: {exc}"}, status_code=400)
 
     cfg = BillerConfig.from_env()
     real_api = HttpBillingApi(base_url=cfg.api_base_url, company_id=company_id)
-    run_meta = real_api.open_run(
-        agent_code=cfg.agent_code,
-        trigger_type="ad_hoc",
-        metadata={"startDate": start_date, "endDate": end_date},
-    )
-    run_id = int(run_meta["runId"])
+    try:
+        run_meta = real_api.open_run(
+            agent_code=cfg.agent_code,
+            trigger_type="ad_hoc",
+            metadata={"startDate": start_date, "endDate": end_date},
+        )
+    except Exception as exc:
+        log.exception("open_run failed")
+        return JSONResponse({"error": str(exc)}, status_code=502)
 
+    run_id = int(run_meta["runId"])
     run_store[run_id] = RunEntry()
     capturing = CapturingApi(real_api, run_store, run_id=run_id)
 
@@ -174,10 +182,10 @@ async def get_events(request: Request) -> JSONResponse:
     if entry is None:
         return JSONResponse({"error": "Run not found"}, status_code=404)
     return JSONResponse({
-        "status": entry.status,
-        "events": entry.events,
+        "status":  entry.status,
+        "events":  list(entry.events),   # snapshot to avoid concurrent mutation
         "summary": entry.summary,
-        "error": entry.error,
+        "error":   entry.error,
         "startTs": entry.start_ts,
     })
 
