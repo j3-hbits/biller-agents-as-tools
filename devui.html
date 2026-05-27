@@ -487,6 +487,61 @@ window.addEventListener('resize', () => {
   }
 });
 
+// ── particle animation queue ───────────────────────────────────────────────
+const animQueue = [];
+let draining    = false;
+
+function fireParticle(fromId, toId, color) {
+  animQueue.push({ fromId, toId, color });
+  if (!draining) drainQueue();
+}
+
+function drainQueue() {
+  if (animQueue.length === 0) { draining = false; return; }
+  draining = true;
+  const { fromId, toId, color } = animQueue.shift();
+  _spawnParticle(fromId, toId, color);
+  setTimeout(drainQueue, 700);
+}
+
+function _spawnParticle(fromId, toId, color) {
+  const svg = document.getElementById('graph-svg');
+  const f   = GRAPH_COORDS[fromId];
+  const t   = GRAPH_COORDS[toId];
+  if (!f || !t) {
+    console.warn('_spawnParticle: unknown node', fromId, toId);
+    return;
+  }
+
+  // Unique path id so multiple particles can coexist if queue drains fast
+  const pathId = `pp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('id', pathId);
+  path.setAttribute('d', `M ${f.x},${f.y} L ${t.x},${t.y}`);
+  path.setAttribute('fill', 'none');
+  svg.appendChild(path);
+
+  const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  dot.setAttribute('r', '5');
+  dot.setAttribute('fill', color);
+  dot.setAttribute('opacity', '0.9');
+
+  const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+  anim.setAttribute('dur', '0.65s');
+  anim.setAttribute('fill', 'remove');
+  anim.setAttribute('repeatCount', '1');
+
+  const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
+  mpath.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${pathId}`);
+  anim.appendChild(mpath);
+  dot.appendChild(anim);
+  svg.appendChild(dot);
+
+  // Remove particle + path after animation completes
+  setTimeout(() => { dot.remove(); path.remove(); }, 700);
+}
+
 // ── call flow (sequence diagram) ───────────────────────────────────────────
 const SUBAGENTS = ['unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
 
