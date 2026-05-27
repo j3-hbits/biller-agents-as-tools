@@ -57,6 +57,7 @@ class RunEntry:
     status: str = "running"          # running | complete | failed
     summary: str | None = None
     error: str | None = None
+    start_ts: float = field(default_factory=time.time)  # for T+ relative display
 
 class CapturingApi:
     def __init__(self, real: HttpBillingApi, store: dict[int, RunEntry], run_id: int)
@@ -234,6 +235,12 @@ python devui.py
 ```
 
 Requires env vars already set for the real agent (`BILLER_API_BASE_URL`, `BILLER_AGENT_CODE`, `BILLER_MODEL_ID`, `BILLER_REGION`).
+
+---
+
+## Setup note
+
+Add `.superpowers/` to `.gitignore` (brainstorming mockups live there — not source code).
 
 ---
 
