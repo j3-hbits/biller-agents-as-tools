@@ -830,28 +830,31 @@ function updateGraphAnimation(ev) {
   try {
     if (ev.actor === 'supervisor') {
       if (SUBAGENTS.includes(ev.toolName)) {
-        // Supervisor dispatched a subagent → blue particle down + activate node
+        // SUP just decided to dispatch → it stops thinking, fires particle, subagent wakes up
+        setNodeIdle('supervisor');
         fireParticle('supervisor', ev.toolName, '#3b82f6');
         setNodeActive(ev.toolName);
       } else if (ev.toolName === 'submit_for_review') {
-        // Final step — flash SUP gold
+        // SUP made its final decision — stop thinking, flash gold
+        setNodeIdle('supervisor');
         flashNode('supervisor', '#f59e0b');
       }
     } else if (SUBAGENTS.includes(ev.actor)) {
-      // Subagent called its tool → blue particle down, then green return chain
+      // Subagent completed its tool → call + return chain, then SUP starts thinking again
       const toolId = AGENT_TO_TOOL[ev.actor];
       if (toolId) {
-        // Activate tool box
         const svg   = document.getElementById('graph-svg');
         const toolG = svg.querySelector(`[data-node="${toolId}"]`);
         if (toolG) toolG.setAttribute('opacity', '0.8');
 
-        // Call down
-        fireParticle(ev.actor, toolId, '#3b82f6');
-        // Return up (queued — fires after call particle)
-        fireParticle(toolId, ev.actor, '#4ade80');
-        fireParticle(ev.actor, 'supervisor', '#4ade80');
-        // Idle the subagent after the return completes — use _runGen to cancel stale timeouts
+        fireParticle(ev.actor, toolId, '#3b82f6');   // call down (blue)
+        fireParticle(toolId, ev.actor, '#4ade80');    // return tool→subagent (green)
+        fireParticle(ev.actor, 'supervisor', '#4ade80'); // return subagent→SUP (green)
+
+        // SUP starts thinking as the result propagates back up
+        setNodeActive('supervisor');
+
+        // Idle the subagent after return particles finish (~2100ms for 3×700ms)
         const _gen = _runGen;
         setTimeout(() => { if (_runGen === _gen) setNodeIdle(ev.actor); }, 2200);
       }
@@ -1309,6 +1312,7 @@ async function startRun() {
   document.getElementById('flow-graph').classList.add('visible');
   document.getElementById('graph-divider').classList.add('visible');
   drawGraph();
+  setNodeActive('supervisor');   // SUP pulses from the start — it's already thinking
 
   showStatusBar('Starting run…');
 
