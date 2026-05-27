@@ -515,33 +515,36 @@ function _spawnParticle(fromId, toId, color) {
     return;
   }
 
-  // Unique path id so multiple particles can coexist if queue drains fast
-  const pathId = `pp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('id', pathId);
-  path.setAttribute('d', `M ${f.x},${f.y} L ${t.x},${t.y}`);
-  path.setAttribute('fill', 'none');
-  svg.appendChild(path);
-
+  // Use requestAnimationFrame interpolation — animateMotion+mpath is unreliable
+  // for dynamically created SVG elements in modern browsers.
   const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   dot.setAttribute('r', '5');
   dot.setAttribute('fill', color);
   dot.setAttribute('opacity', '0.9');
-
-  const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
-  anim.setAttribute('dur', '0.65s');
-  anim.setAttribute('fill', 'remove');
-  anim.setAttribute('repeatCount', '1');
-
-  const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
-  mpath.setAttribute('href', `#${pathId}`);
-  anim.appendChild(mpath);
-  dot.appendChild(anim);
+  dot.setAttribute('cx', f.x);
+  dot.setAttribute('cy', f.y);
   svg.appendChild(dot);
 
-  // Remove particle + path after animation completes
-  setTimeout(() => { dot.remove(); path.remove(); }, 700);
+  const duration = 650;
+  const startTime = performance.now();
+
+  function tick(now) {
+    const elapsed  = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    // ease in-out quad
+    const ease = progress < 0.5
+      ? 2 * progress * progress
+      : -1 + (4 - 2 * progress) * progress;
+    dot.setAttribute('cx', f.x + (t.x - f.x) * ease);
+    dot.setAttribute('cy', f.y + (t.y - f.y) * ease);
+    if (progress < 1) {
+      requestAnimationFrame(tick);
+    } else {
+      dot.remove();
+    }
+  }
+
+  requestAnimationFrame(tick);
 }
 
 // ── node glow / state ─────────────────────────────────────────────────────
