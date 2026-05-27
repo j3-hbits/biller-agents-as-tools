@@ -479,9 +479,11 @@ function drawGraph() {
   }
 }
 
+let _resizeTimer;
 window.addEventListener('resize', () => {
   if (document.getElementById('flow-graph').classList.contains('visible')) {
-    drawGraph();
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(drawGraph, 120);
   }
 });
 
@@ -897,6 +899,10 @@ async function startRun() {
   cfOpenGroups      = {};
   renderedSeqs      = new Set();
   lastRenderedActor = null;
+
+  // Reset graph state (full reset happens in Task 5; partial reset here prevents stale data)
+  activeGlowEls = {};
+  runEventCount = 0;
 
   showStatusBar('Starting run…');
 
