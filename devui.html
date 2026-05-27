@@ -887,6 +887,7 @@ function renderEvent(ev) {
   updateGraphAnimation(ev);
   runEventCount++;
   document.getElementById('gd-events').textContent = `${runEventCount} event${runEventCount === 1 ? '' : 's'}`;
+  updateDividerAgent(ev);
 
   const tbody = document.getElementById('swimlane-body');
 
@@ -960,6 +961,37 @@ function clearActiveColumns() {
   activeRowCols = [];
 }
 
+// ── divider bar updates ───────────────────────────────────────────────────
+let dividerTimerInterval = null;
+
+function startDividerTimer() {
+  if (dividerTimerInterval) clearInterval(dividerTimerInterval);
+  dividerTimerInterval = setInterval(() => {
+    if (!runStartTs) return;
+    const elapsed = ((Date.now() / 1000) - runStartTs).toFixed(1);
+    document.getElementById('gd-elapsed').textContent = `⏱ ${elapsed}s`;
+  }, 200);
+}
+
+function stopDividerTimer() {
+  if (dividerTimerInterval) {
+    clearInterval(dividerTimerInterval);
+    dividerTimerInterval = null;
+  }
+}
+
+function updateDividerAgent(ev) {
+  const label = document.getElementById('gd-agent');
+  if (!label) return;
+  if (ev.actor === 'supervisor' && SUBAGENTS.includes(ev.toolName)) {
+    label.textContent = `● calling ${actorLabel(ev.toolName)}…`;
+    label.style.color = '#3b82f6';
+  } else if (SUBAGENTS.includes(ev.actor)) {
+    label.textContent = `● ${actorLabel(ev.actor)}: ${ev.toolName || '—'}`;
+    label.style.color = NODE_COLORS[ev.actor] || '#4ade80';
+  }
+}
+
 // ── status bar ─────────────────────────────────────────────────────────────
 function showStatusBar(text, runId) {
   const bar = document.getElementById('status-bar');
@@ -991,6 +1023,11 @@ function showSummary(data) {
   clearActiveColumns();
   cfOpenGroups = {};   // close any groups still pending on run completion/failure
   setAllIdle();        // return graph to dim base state
+  stopDividerTimer();
+  const elapsed = runStartTs ? ((Date.now() / 1000) - runStartTs).toFixed(1) : '—';
+  document.getElementById('gd-elapsed').textContent = `⏱ ${elapsed}s`;
+  document.getElementById('gd-agent').textContent   = data.status === 'complete' ? '✓ complete' : '✗ failed';
+  document.getElementById('gd-agent').style.color   = data.status === 'complete' ? '#4ade80' : '#f87171';
 
   let lines = '—', batches = '—', errors = '—', severity = '—';
   for (const ev of (data.events ?? [])) {
@@ -1144,6 +1181,7 @@ async function startRun() {
     if (d.startTs) runStartTs = d.startTs;
   }).catch(() => {});
 
+  startDividerTimer();
   startPolling(runId);
 }
 
