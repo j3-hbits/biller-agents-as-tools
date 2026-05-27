@@ -1089,13 +1089,22 @@ function showSummary(data) {
   document.getElementById('gd-agent').textContent   = data.status === 'complete' ? '✓ complete' : '✗ failed';
   document.getElementById('gd-agent').style.color   = data.status === 'complete' ? '#4ade80' : '#f87171';
 
-  // Helper: extract plain text from ev.output whether it's a string or
-  // a Strands content-block array [{type:'text',text:'...'}]
+  // Helper: extract plain text from ev.output.
+  // Strands stores tool results as {toolUseId, status, content:[{text:'...'}]}
   function _evOut(ev) {
     const o = ev.output;
+    if (!o) return '';
     if (typeof o === 'string') return o;
-    if (Array.isArray(o)) return o.filter(b => b && b.type === 'text').map(b => b.text || '').join('');
-    if (o && typeof o.text === 'string') return o.text;
+    // Strands ToolResult: { content: [{text:'...'}] }
+    if (Array.isArray(o.content)) {
+      return o.content.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
+    }
+    // Bare content-block array: [{type:'text', text:'...'}]
+    if (Array.isArray(o)) {
+      return o.filter(b => b && typeof b.text === 'string').map(b => b.text).join('');
+    }
+    if (typeof o.text   === 'string') return o.text;
+    if (typeof o.repr   === 'string') return o.repr;
     return '';
   }
 
@@ -1178,22 +1187,33 @@ function showSummary(data) {
 
     // Individual error rows (only if API returns detailed objects)
     if (scrubErrorRows.length > 0) {
-      const PRIORITY_KEYS = ['code','errorCode','message','errorMessage','patientId'];
-      html += `<div class="scrub-error-section-title" style="margin-top:12px">Error Rows (${scrubErrorRows.length})</div>`;
+      const CAT_COLORS = {
+        Patient:  '#4ade80', Contract: '#f59e0b',
+        Provider: '#a78bfa', Admin:    '#7dd3fc', Appointment: '#94a3b8',
+      };
+      html += `<div class="scrub-error-section-title" style="margin-top:12px">Error Details (${scrubErrorRows.length} shown)</div>`;
       for (const err of scrubErrorRows) {
-        const code      = _esc(err.code      || err.errorCode      || '');
-        const msg       = _esc(err.message   || err.errorMessage   || '');
-        const patientId = err.patientId != null ? String(err.patientId) : '';
-        const extra     = Object.entries(err)
-          .filter(([k]) => !PRIORITY_KEYS.includes(k))
-          .map(([k, v]) =>
-            `<span class="serr-kv"><span class="serr-key">${_esc(k)}:</span> <span class="serr-val">${_esc(String(v))}</span></span>`)
-          .join('');
+        const raw      = (typeof err.raw === 'object' && err.raw) ? err.raw : {};
+        const cat      = err.category || '';
+        const catColor = CAT_COLORS[cat] || '#94a3b8';
+        // Real error message lives in raw.Error; err.message is always ""
+        const msg      = raw['Error'] || err.message || err.errorMessage || '';
+        // Patient identity
+        const fname    = raw['Patient First Name'] || '';
+        const lname    = raw['Patient Last Name']  || '';
+        const patName  = (fname || lname) ? `${fname} ${lname}`.trim() : '';
+        const patId    = raw['Patient ID'] || (err.patientId != null ? String(err.patientId) : '');
+        // Location / date
+        const office   = raw['Office Location'] || raw['Office Name'] || '';
+        const svcDate  = raw['Service Date'] || '';
+        const svcName  = (raw['Service Name'] || '').trim();
         html += `<div class="scrub-error-item">
-          ${code      ? `<span class="serr-code">${code}</span>` : ''}
-          ${patientId ? `<span class="serr-pid">pt #${_esc(patientId)}</span>` : ''}
-          ${msg       ? `<span class="serr-msg">${msg}</span>` : ''}
-          ${extra     ? `<span class="serr-extra">${extra}</span>` : ''}
+          <span class="serr-code" style="border-color:${catColor};color:${catColor}">${_esc(cat)}</span>
+          ${patName  ? `<span class="serr-pid">${_esc(patName)}${patId ? ` <span style="opacity:.5">#${_esc(patId)}</span>` : ''}</span>` : ''}
+          ${office   ? `<span class="serr-kv"><span class="serr-key">📍</span> <span class="serr-val">${_esc(office)}</span></span>` : ''}
+          ${svcDate  ? `<span class="serr-kv"><span class="serr-key">📅</span> <span class="serr-val">${_esc(svcDate)}</span></span>` : ''}
+          <span class="serr-msg">${_esc(msg)}</span>
+          ${svcName  ? `<span class="serr-kv" style="flex:1 1 100%"><span class="serr-key">service:</span> <span class="serr-val">${_esc(svcName)}</span></span>` : ''}
         </div>`;
       }
     }
