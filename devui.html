@@ -377,6 +377,7 @@ let cfOpenGroups     = {};         // agentName → { group, workArea, returnAdd
 let GRAPH_COORDS     = {};         // nodeId → { x, y } — recomputed on drawGraph/resize
 let activeGlowEls   = {};         // nodeId → <circle> glow element in SVG
 let runEventCount   = 0;          // for divider bar event counter
+let _runGen         = 0;          // incremented on each startRun to cancel stale timeouts
 
 // ── actor helpers ──────────────────────────────────────────────────────────
 const ACTOR_ORDER = ['supervisor', 'unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
@@ -490,6 +491,7 @@ window.addEventListener('resize', () => {
 // ── particle animation queue ───────────────────────────────────────────────
 const animQueue = [];
 let draining    = false;
+let _drainTimer = null;
 
 function fireParticle(fromId, toId, color) {
   animQueue.push({ fromId, toId, color });
@@ -501,7 +503,7 @@ function drainQueue() {
   draining = true;
   const { fromId, toId, color } = animQueue.shift();
   _spawnParticle(fromId, toId, color);
-  setTimeout(drainQueue, 700);
+  _drainTimer = setTimeout(drainQueue, 700);
 }
 
 function _spawnParticle(fromId, toId, color) {
@@ -533,7 +535,7 @@ function _spawnParticle(fromId, toId, color) {
   anim.setAttribute('repeatCount', '1');
 
   const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
-  mpath.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${pathId}`);
+  mpath.setAttribute('href', `#${pathId}`);
   anim.appendChild(mpath);
   dot.appendChild(anim);
   svg.appendChild(dot);
@@ -633,8 +635,18 @@ function flashNode(nodeId, color) {
   const svg   = document.getElementById('graph-svg');
   const nodeG = svg.querySelector(`[data-node="${nodeId}"]`);
   if (!nodeG) return;
+  // Apply flash color to the circle/rect stroke inside the group
+  const shape = nodeG.querySelector('circle, rect');
+  const prevStroke = shape ? shape.getAttribute('stroke') : null;
+  if (shape && color) shape.setAttribute('stroke', color);
   nodeG.setAttribute('opacity', '1');
-  setTimeout(() => setNodeIdle(nodeId), 800);
+  const _gen = _runGen;
+  setTimeout(() => {
+    if (_runGen === _gen) {
+      if (shape && prevStroke) shape.setAttribute('stroke', prevStroke);
+      setNodeIdle(nodeId);
+    }
+  }, 800);
 }
 
 // ── call flow (sequence diagram) ───────────────────────────────────────────
@@ -792,8 +804,9 @@ function updateGraphAnimation(ev) {
         // Return up (queued — fires after call particle)
         fireParticle(toolId, ev.actor, '#4ade80');
         fireParticle(ev.actor, 'supervisor', '#4ade80');
-        // Idle the subagent after the return completes (3 × 700ms = 2.1s)
-        setTimeout(() => setNodeIdle(ev.actor), 2200);
+        // Idle the subagent after the return completes — use _runGen to cancel stale timeouts
+        const _gen = _runGen;
+        setTimeout(() => { if (_runGen === _gen) setNodeIdle(ev.actor); }, 2200);
       }
     }
   } catch (err) {
@@ -1133,11 +1146,15 @@ async function startRun() {
 
   // Reset + show graph
   activeGlowEls = {};
+  if (_drainTimer) { clearTimeout(_drainTimer); _drainTimer = null; }
   animQueue.length = 0;
   draining = false;
   runEventCount = 0;
+  _runGen++;
   document.getElementById('gd-elapsed').textContent = '⏱ 0s';
-  document.getElementById('gd-agent').textContent   = '—';
+  const _gdAgent = document.getElementById('gd-agent');
+  _gdAgent.textContent = '—';
+  _gdAgent.style.color = '';   // clear inline style from previous run
   document.getElementById('gd-events').textContent  = '0 events';
   document.getElementById('flow-graph').classList.add('visible');
   document.getElementById('graph-divider').classList.add('visible');
