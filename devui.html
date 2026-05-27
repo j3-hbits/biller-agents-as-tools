@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biller Agent Dev UI</title>
+<style>
+/* ── reset + base ────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0b0f1a;
+  color: #cbd5e1;
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 13px;
+  padding: 24px 28px;
+  min-height: 100vh;
+}
+
+/* ── page header ─────────────────────────────────────────────────────────── */
+.page-title { color: #7dd3fc; font-size: 18px; font-weight: 700; margin-bottom: 3px; letter-spacing: 0.05em; }
+.page-sub   { color: #475569; font-size: 11px; margin-bottom: 22px; }
+
+/* ── form panel ──────────────────────────────────────────────────────────── */
+.form-panel {
+  background: #111827;
+  border: 1px solid #1e2d40;
+  border-radius: 10px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.field input {
+  background: #0f1623;
+  border: 1px solid #1e3a5f;
+  border-radius: 6px;
+  color: #e2e8f0;
+  padding: 8px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.field input:focus { border-color: #3b82f6; }
+#company-id   { width: 110px; }
+#start-date,
+#end-date     { width: 152px; }
+#run-btn {
+  background: #2563eb;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 22px;
+  transition: background 0.15s, opacity 0.15s;
+  letter-spacing: 0.03em;
+  height: 36px;
+}
+#run-btn:hover:not(:disabled) { background: #3b82f6; }
+#run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── status bar ──────────────────────────────────────────────────────────── */
+#status-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 9px 15px;
+  background: #0f1623;
+  border: 1px solid #1e3a5f;
+  border-radius: 7px;
+  font-size: 11px;
+}
+#status-bar.visible { display: flex; }
+.pulse {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #3b82f6; flex-shrink: 0;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.pulse.done  { background: #4ade80; animation: none; }
+.pulse.error { background: #f87171; animation: none; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.85)} }
+#status-text { color: #93c5fd; }
+#status-run-id { color: #334155; margin-left: auto; font-size: 10px; }
+
+/* ── swimlane table ──────────────────────────────────────────────────────── */
+#swimlane-wrap {
+  display: none;
+  margin-bottom: 16px;
+  border: 1px solid #1e2d40;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#swimlane-wrap.visible { display: block; }
+#swimlane { width: 100%; border-collapse: collapse; }
+
+/* header row */
+#swimlane thead th {
+  padding: 10px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #1e2d40;
+}
+th.col-time       { background: #0b0f1a; color: #334155; width: 62px; text-align: right; padding-right: 12px; }
+th.col-supervisor { background: #0d1f3c; color: #7dd3fc; border-left: 1px solid #1e2d40; }
+th.col-unbilled   { background: #0a1f14; color: #4ade80; border-left: 1px solid #1e2d40; }
+th.col-batcher    { background: #180f2e; color: #a78bfa; border-left: 1px solid #1e2d40; }
+th.col-scrubber   { background: #1e1508; color: #f59e0b; border-left: 1px solid #1e2d40; }
+
+/* body cells */
+#swimlane tbody td { border-bottom: 1px solid #0f1420; padding: 8px 8px; vertical-align: top; }
+td.cell-time       { background: #0b0f1a; color: #334155; font-size: 10px; text-align: right; padding-right: 12px; padding-top: 13px; width: 62px; }
+td.cell-supervisor { background: #090f1c; border-left: 1px solid #141f35; }
+td.cell-unbilled   { background: #060f09; border-left: 1px solid #0f1f11; }
+td.cell-batcher    { background: #0d0916; border-left: 1px solid #1a0f2a; }
+td.cell-scrubber   { background: #0f0b05; border-left: 1px solid #1e1408; }
+
+/* active column: pulsing left border on the last row's active cell */
+td.cell-supervisor.cell-active { position: relative; border-left: 2px solid #3b82f6 !important; animation: colPulse 1.4s ease-in-out infinite; }
+td.cell-unbilled.cell-active   { position: relative; border-left: 2px solid #4ade80 !important; animation: colPulse 1.4s ease-in-out infinite; }
+td.cell-batcher.cell-active    { position: relative; border-left: 2px solid #a78bfa !important; animation: colPulse 1.4s ease-in-out infinite; }
+td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59e0b !important; animation: colPulse 1.4s ease-in-out infinite; }
+@keyframes colPulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+/* ── event card (inside a td) ────────────────────────────────────────────── */
+.event-card {
+  border-radius: 5px;
+  padding: 7px 9px;
+  line-height: 1.55;
+  animation: fadeSlideIn 0.3s ease forwards;
+  opacity: 0;
+}
+@keyframes fadeSlideIn {
+  from { opacity:0; transform: translateY(5px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+.ev-supervisor { background: #0d1f3c; border: 1px solid #1e4080; }
+.ev-unbilled   { background: #0a1f14; border: 1px solid #14532d; }
+.ev-batcher    { background: #180f2e; border: 1px solid #3b0764; }
+.ev-scrubber   { background: #1e1508; border: 1px solid #78350f; }
+
+.ev-tool { font-weight: 700; font-size: 10px; display: block; margin-bottom: 3px; }
+.ev-tool.supervisor { color: #7dd3fc; }
+.ev-tool.unbilled   { color: #4ade80; }
+.ev-tool.batcher    { color: #a78bfa; }
+.ev-tool.scrubber   { color: #f59e0b; }
+
+.ev-callout { color: #94a3b8; font-size: 10px; display: block; margin-bottom: 4px; }
+.ev-callout strong { color: #e2e8f0; }
+
+.ev-meta { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.ev-latency { color: #475569; font-size: 9px; }
+.ev-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
+.ev-badge.success { background: #14532d; color: #4ade80; }
+.ev-badge.error   { background: #7f1d1d; color: #f87171; }
+
+/* ── summary panel ───────────────────────────────────────────────────────── */
+#summary-panel {
+  display: none;
+  background: #111827;
+  border: 1px solid #1e2d40;
+  border-radius: 10px;
+  padding: 18px 22px;
+}
+#summary-panel.visible { display: block; }
+.summary-title { color: #7dd3fc; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+.summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 14px; }
+.stat-label { color: #475569; font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+.stat-value { color: #e2e8f0; font-size: 22px; font-weight: 700; line-height: 1; }
+.sev-badge  { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+.sev-low    { background: #14532d; color: #4ade80; }
+.sev-medium { background: #78350f; color: #fcd34d; }
+.sev-high   { background: #7f1d1d; color: #f87171; }
+.summary-text { color: #64748b; font-size: 11px; line-height: 1.6; margin-top: 10px; }
+.error-text   { color: #f87171; font-size: 11px; line-height: 1.6; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="page-title">⬡ Biller Agent</div>
+<div class="page-sub">Dev testing UI — real orchestration data, live</div>
+
+<!-- Form -->
+<div class="form-panel">
+  <div class="field">
+    <label for="company-id">Company ID</label>
+    <input id="company-id" type="number" value="10" min="1">
+  </div>
+  <div class="field">
+    <label for="start-date">Start Date</label>
+    <input id="start-date" type="date" value="2026-05-15">
+  </div>
+  <div class="field">
+    <label for="end-date">End Date</label>
+    <input id="end-date" type="date" value="2026-05-26">
+  </div>
+  <button id="run-btn" onclick="startRun()">&#9654; Run</button>
+</div>
+
+<!-- Status bar -->
+<div id="status-bar">
+  <div id="status-dot" class="pulse"></div>
+  <span id="status-text">Starting…</span>
+  <span id="status-run-id"></span>
+</div>
+
+<!-- Swimlane -->
+<div id="swimlane-wrap">
+  <table id="swimlane">
+    <thead>
+      <tr>
+        <th class="col-time">T+</th>
+        <th class="col-supervisor">Supervisor</th>
+        <th class="col-unbilled">Unbilled</th>
+        <th class="col-batcher">Batcher</th>
+        <th class="col-scrubber">Scrubber</th>
+      </tr>
+    </thead>
+    <tbody id="swimlane-body"></tbody>
+  </table>
+</div>
+
+<!-- Summary -->
+<div id="summary-panel">
+  <div class="summary-title" id="summary-title">Run Complete</div>
+  <div class="summary-grid">
+    <div>
+      <div class="stat-label">Unbilled Lines</div>
+      <div class="stat-value" id="stat-lines">—</div>
+    </div>
+    <div>
+      <div class="stat-label">Batches Created</div>
+      <div class="stat-value" id="stat-batches">—</div>
+    </div>
+    <div>
+      <div class="stat-label">Scrub Errors</div>
+      <div class="stat-value" id="stat-errors">—</div>
+    </div>
+    <div>
+      <div class="stat-label">Severity</div>
+      <div class="stat-value" id="stat-severity">—</div>
+    </div>
+  </div>
+  <div id="summary-text" class="summary-text"></div>
+  <div id="error-text"   class="error-text"   style="display:none"></div>
+</div>
+
+<script>
+// ── state ──────────────────────────────────────────────────────────────────
+let currentRunId  = null;
+let pollInterval  = null;
+let lastSeq       = 0;
+let runStartTs    = null;
+let activeRowCols = [];   // td elements that have cell-active class
+
+// ── actor helpers ──────────────────────────────────────────────────────────
+const ACTOR_ORDER = ['supervisor', 'unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
+
+function actorClass(actor) {
+  if (actor === 'supervisor')        return 'supervisor';
+  if (actor === 'unbilled_subagent') return 'unbilled';
+  if (actor === 'batcher_subagent')  return 'batcher';
+  if (actor === 'scrubber_subagent') return 'scrubber';
+  return 'supervisor';
+}
+
+// ── data callout extraction ────────────────────────────────────────────────
+function extractCallout(toolName, input, output) {
+  const out = typeof output === 'string' ? output
+            : output != null ? JSON.stringify(output) : '';
+  const inp = (typeof input === 'object' && input !== null) ? input : {};
+
+  if (toolName === 'fetch_unbilled_tool') {
+    const m = out.match(/(\d+) unbilled/);
+    const trunc = /truncated=True|truncated: ?true/i.test(out);
+    return m ? `<strong>${m[1]}</strong> lines · truncated: <strong>${trunc}</strong>` : _esc(out).slice(0, 80);
+  }
+  if (toolName === 'create_batches_tool') {
+    const b = out.match(/Created (\d+)/);
+    const f = out.match(/(\d+) failed/);
+    const u = out.match(/(\d+) ungroupable/);
+    const parts = [];
+    if (b) parts.push(`<strong>${b[1]}</strong> batches`);
+    if (f) parts.push(`<strong>${f[1]}</strong> failed`);
+    if (u) parts.push(`<strong>${u[1]}</strong> ungroupable`);
+    return parts.length ? parts.join(' · ') : _esc(out).slice(0, 80);
+  }
+  if (toolName === 'scrub_tool') {
+    const m = out.match(/(\d+)/);
+    return m ? `<strong>${m[1]}</strong> scrub errors` : _esc(out).slice(0, 80);
+  }
+  if (toolName === 'submit_for_review') {
+    const sev = inp.severity || '?';
+    return `severity: <strong>${_esc(sev)}</strong>`;
+  }
+  // default: short output preview
+  return _esc(out.slice(0, 80)) || '—';
+}
+
+function _esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── time formatting ────────────────────────────────────────────────────────
+function formatRelTime(ts, startTs) {
+  const ms = Math.round((ts - startTs) * 1000);
+  if (ms < 1000)  return ms + 'ms';
+  if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+  return Math.floor(ms / 60000) + 'm' + Math.round((ms % 60000) / 1000) + 's';
+}
+
+// ── event rendering ────────────────────────────────────────────────────────
+function renderEvent(ev) {
+  const tbody = document.getElementById('swimlane-body');
+  const tr = document.createElement('tr');
+  const cls = actorClass(ev.actor);
+
+  // T+ cell
+  const tdTime = document.createElement('td');
+  tdTime.className = 'cell-time';
+  tdTime.textContent = formatRelTime(ev.ts, runStartTs);
+  tr.appendChild(tdTime);
+
+  // Clear previous active-column markers
+  clearActiveColumns();
+
+  // One td per actor column
+  ACTOR_ORDER.forEach(actor => {
+    const td = document.createElement('td');
+    const colCls = actorClass(actor);
+    td.className = `cell-${colCls}`;
+
+    if (ev.actor === actor) {
+      // Build the event card
+      const card = document.createElement('div');
+      card.className = `event-card ev-${cls}`;
+
+      const toolLabel = document.createElement('span');
+      toolLabel.className = `ev-tool ${cls}`;
+      toolLabel.textContent = ev.toolName || ev.actionType || '—';
+      card.appendChild(toolLabel);
+
+      const callout = document.createElement('span');
+      callout.className = 'ev-callout';
+      callout.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
+      card.appendChild(callout);
+
+      const meta = document.createElement('div');
+      meta.className = 'ev-meta';
+      const latEl = document.createElement('span');
+      latEl.className = 'ev-latency';
+      latEl.textContent = ev.modelStepLatencyMs != null ? `${ev.modelStepLatencyMs}ms` : `seq:${ev.sequence}`;
+      meta.appendChild(latEl);
+      const badgeEl = document.createElement('span');
+      badgeEl.className = `ev-badge ${ev.status === 'error' ? 'error' : 'success'}`;
+      badgeEl.textContent = ev.status === 'error' ? '✗ error' : '✓';
+      meta.appendChild(badgeEl);
+      card.appendChild(meta);
+
+      td.appendChild(card);
+
+      // Mark as active column (running indicator)
+      td.classList.add('cell-active');
+      activeRowCols.push(td);
+    }
+
+    tr.appendChild(td);
+  });
+
+  tbody.appendChild(tr);
+  tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function clearActiveColumns() {
+  activeRowCols.forEach(td => td.classList.remove('cell-active'));
+  activeRowCols = [];
+}
+
+// ── status bar ─────────────────────────────────────────────────────────────
+function showStatusBar(text, runId) {
+  const bar = document.getElementById('status-bar');
+  bar.classList.add('visible');
+  document.getElementById('status-text').textContent = text;
+  if (runId) document.getElementById('status-run-id').textContent = `run #${runId}`;
+}
+
+function updateStatusBar(data) {
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  if (data.status === 'running') {
+    const last = data.events[data.events.length - 1];
+    const desc = last ? `${last.actor} → ${last.toolName || last.actionType}` : 'running…';
+    text.textContent = desc;
+    dot.className = 'pulse';
+  } else if (data.status === 'complete') {
+    text.textContent = 'Complete';
+    dot.className = 'pulse done';
+  } else {
+    text.textContent = 'Failed: ' + (data.error || 'unknown error');
+    dot.className = 'pulse error';
+  }
+}
+
+// ── summary panel ──────────────────────────────────────────────────────────
+function showSummary(data) {
+  clearActiveColumns();
+
+  let lines = '—', batches = '—', errors = '—', severity = '—';
+  for (const ev of data.events) {
+    const out = typeof ev.output === 'string' ? ev.output : '';
+    if (ev.toolName === 'fetch_unbilled_tool') {
+      const m = out.match(/(\d+) unbilled/);  if (m) lines = m[1];
+    }
+    if (ev.toolName === 'create_batches_tool') {
+      const m = out.match(/Created (\d+)/);   if (m) batches = m[1];
+    }
+    if (ev.toolName === 'scrub_tool') {
+      const m = out.match(/(\d+)/);           if (m) errors = m[1];
+    }
+    if (ev.toolName === 'submit_for_review') {
+      const inp = (typeof ev.input === 'object' && ev.input) ? ev.input : {};
+      if (inp.severity) severity = inp.severity;
+    }
+  }
+
+  document.getElementById('stat-lines').textContent   = lines;
+  document.getElementById('stat-batches').textContent = batches;
+  document.getElementById('stat-errors').textContent  = errors;
+
+  const sevEl = document.getElementById('stat-severity');
+  const sevMap = { low: 'sev-low', medium: 'sev-medium', high: 'sev-high' };
+  sevEl.innerHTML = severity !== '—'
+    ? `<span class="sev-badge ${sevMap[severity] || 'sev-medium'}">${severity}</span>`
+    : '—';
+
+  const panel = document.getElementById('summary-panel');
+  if (data.status === 'complete') {
+    document.getElementById('summary-title').textContent = `Run #${currentRunId} — Complete`;
+    document.getElementById('summary-text').textContent = data.summary || '';
+  } else {
+    document.getElementById('summary-title').textContent = `Run #${currentRunId} — Failed`;
+    const errEl = document.getElementById('error-text');
+    errEl.style.display = 'block';
+    errEl.textContent = data.error || 'Unknown error';
+  }
+  panel.classList.add('visible');
+}
+
+// ── polling ────────────────────────────────────────────────────────────────
+function startPolling(runId) {
+  lastSeq = 0;
+  pollInterval = setInterval(async () => {
+    let data;
+    try {
+      data = await fetch(`/events/${runId}`).then(r => r.json());
+    } catch (e) {
+      document.getElementById('status-text').textContent = 'Connection error — retrying…';
+      return;
+    }
+
+    const newEvents = data.events.filter(e => e.sequence > lastSeq);
+    newEvents.forEach(ev => renderEvent(ev));
+    if (data.events.length) {
+      lastSeq = Math.max(...data.events.map(e => e.sequence));
+    }
+
+    updateStatusBar(data);
+
+    if (data.status !== 'running') {
+      clearInterval(pollInterval);
+      pollInterval = null;
+      showSummary(data);
+      document.getElementById('run-btn').disabled = false;
+    }
+  }, 500);
+}
+
+// ── start run ──────────────────────────────────────────────────────────────
+async function startRun() {
+  // Reset UI
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('swimlane-body').innerHTML = '';
+  document.getElementById('summary-panel').classList.remove('visible');
+  document.getElementById('error-text').style.display = 'none';
+  document.getElementById('summary-text').textContent = '';
+  document.getElementById('swimlane-wrap').classList.add('visible');
+  clearActiveColumns();
+
+  showStatusBar('Starting run…');
+
+  const body = {
+    companyId: parseInt(document.getElementById('company-id').value, 10),
+    startDate: document.getElementById('start-date').value,
+    endDate:   document.getElementById('end-date').value,
+  };
+
+  let runId;
+  try {
+    const resp = await fetch('/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      const err = await resp.text();
+      showStatusBar(`Error starting run: ${err}`);
+      document.getElementById('run-btn').disabled = false;
+      return;
+    }
+    const data = await resp.json();
+    runId = data.runId;
+  } catch (e) {
+    showStatusBar(`Network error: ${e.message}`);
+    document.getElementById('run-btn').disabled = false;
+    return;
+  }
+
+  currentRunId = runId;
+  runStartTs   = Date.now() / 1000;
+  document.getElementById('status-run-id').textContent = `run #${runId}`;
+
+  // Fetch startTs from server to sync relative times accurately
+  fetch(`/events/${runId}`).then(r => r.json()).then(d => {
+    if (d.startTs) runStartTs = d.startTs;
+  }).catch(() => {});
+
+  startPolling(runId);
+}
+</script>
+
+</body>
+</html>
