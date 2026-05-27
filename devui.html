@@ -768,7 +768,20 @@ function renderEvent(ev) {
   time.textContent = formatRelTime(ev.ts, runStartTs);
   row.appendChild(time);
 
-  log.appendChild(row);
+  // Insert in sequence order, not arrival order.
+  // Supervisor dispatch events (seq=N) are recorded *after* their inner subagent
+  // events (seq=N+1…) because after_tool fires when the whole subagent finishes.
+  // A second poll can deliver seq=1 after seq=2 is already rendered — inserting
+  // by sequence keeps the list in logical call order regardless of poll timing.
+  row.dataset.sequence = ev.sequence;
+  const existing = log.querySelectorAll('.el-row');
+  let insertBefore = null;
+  for (const r of existing) {
+    if (parseInt(r.dataset.sequence, 10) > ev.sequence) { insertBefore = r; break; }
+  }
+  if (insertBefore) log.insertBefore(row, insertBefore);
+  else              log.appendChild(row);
+
   row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
