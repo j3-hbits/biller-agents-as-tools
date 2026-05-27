@@ -182,6 +182,100 @@ td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59
 .sev-high   { background: #7f1d1d; color: #f87171; }
 .summary-text { color: #64748b; font-size: 11px; line-height: 1.6; margin-top: 10px; }
 .error-text   { color: #f87171; font-size: 11px; line-height: 1.6; margin-top: 10px; }
+
+/* ── call flow (sequence diagram) ────────────────────────────────────────── */
+#call-flow {
+  display: none;
+  background: #0f1623;
+  border: 1px solid #1e3a5f;
+  border-radius: 7px;
+  padding: 10px 16px 6px;
+  margin-bottom: 16px;
+  font-size: 11px;
+}
+#call-flow.visible { display: block; }
+.cf-group + .cf-group { border-top: 1px solid #111827; margin-top: 2px; padding-top: 2px; }
+
+/* call / return / work rows */
+.cf-row, .cf-work, .cf-submit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  animation: fadeSlideIn 0.3s ease forwards;
+  opacity: 0;
+}
+.cf-work { padding-left: 22px; }
+
+/* icon column */
+.cf-icon { font-size: 9px; width: 10px; flex-shrink: 0; color: #334155; }
+.cf-row.cf-call   .cf-icon { color: #3b82f6; }
+.cf-row.cf-return .cf-icon { color: #475569; }
+.cf-submit        .cf-icon { color: #7dd3fc; }
+.cf-work          .cf-icon { color: #334155; font-size: 7px; }
+
+/* agent pills */
+.cf-node {
+  font-weight: 700; font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; white-space: nowrap;
+}
+.cf-node.supervisor { background: #0d1f3c; color: #7dd3fc; border: 1px solid #1e4080; }
+.cf-node.unbilled   { background: #0a1f14; color: #4ade80; border: 1px solid #14532d; }
+.cf-node.batcher    { background: #180f2e; color: #a78bfa; border: 1px solid #3b0764; }
+.cf-node.scrubber   { background: #1e1508; color: #f59e0b; border: 1px solid #78350f; }
+
+/* arrow line between nodes — stretches to fill space */
+.cf-arrow {
+  flex: 1; text-align: center; font-size: 11px; letter-spacing: -1px;
+  color: #1e3a5f; user-select: none; min-width: 40px; max-width: 120px;
+}
+.cf-row.cf-call   .cf-arrow { color: #1e3a5f; }
+.cf-row.cf-return .cf-arrow { color: #1e3a5f; }
+
+/* labels */
+.cf-tool   { color: #64748b; font-size: 10px; font-weight: 600; }
+.cf-callout-inline { color: #94a3b8; font-size: 10px; }
+.cf-callout-inline strong { color: #cbd5e1; }
+.cf-detail { color: #64748b; font-size: 10px; font-style: italic; }
+
+/* ── dispatch rows (actor-change indicators inside swimlane) ─────────────── */
+tr.dispatch-row td { height: 20px; padding: 0 8px; border-bottom: none; }
+.dispatch-from { float: right; font-size: 11px; opacity: 0.45; }
+.dispatch-to   { font-size: 9px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.dispatch-from.supervisor, .dispatch-to.supervisor { color: #7dd3fc; }
+.dispatch-from.unbilled,   .dispatch-to.unbilled   { color: #4ade80; }
+.dispatch-from.batcher,    .dispatch-to.batcher    { color: #a78bfa; }
+.dispatch-from.scrubber,   .dispatch-to.scrubber   { color: #f59e0b; }
+
+/* ── live graph zone ──────────────────────────────────────────────────────── */
+#flow-graph {
+  display: none;
+  background: #060d18;
+  border: 1px solid #1e3a5f;
+  border-radius: 7px;
+  margin-bottom: 0;
+  padding: 8px 12px 4px;
+  overflow: hidden;
+}
+#flow-graph.visible { display: block; }
+#graph-svg { width: 100%; height: 160px; display: block; }
+
+/* ── graph / log divider bar ─────────────────────────────────────────────── */
+#graph-divider {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 15px;
+  background: #080e1c;
+  border-left: 1px solid #1e3a5f;
+  border-right: 1px solid #1e3a5f;
+  font-size: 10px;
+  margin-bottom: 0;
+}
+#graph-divider.visible { display: flex; }
+#gd-elapsed { color: #334155; }
+#gd-agent   { color: #4ade80; flex: 1; text-align: center; }
+#gd-events  { color: #334155; margin-left: auto; }
 </style>
 </head>
 <body>
@@ -213,6 +307,20 @@ td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59
   <span id="status-text">Starting…</span>
   <span id="status-run-id"></span>
 </div>
+
+<!-- Live flow graph -->
+<div id="flow-graph">
+  <svg id="graph-svg" width="100%" height="160" aria-hidden="true"></svg>
+</div>
+<!-- Graph / log divider -->
+<div id="graph-divider">
+  <span id="gd-elapsed">⏱ —</span>
+  <span id="gd-agent">—</span>
+  <span id="gd-events">0 events</span>
+</div>
+
+<!-- Call flow (sequence diagram) -->
+<div id="call-flow"><div id="cf-body"></div></div>
 
 <!-- Swimlane -->
 <div id="swimlane-wrap">
@@ -257,11 +365,13 @@ td.cell-scrubber.cell-active   { position: relative; border-left: 2px solid #f59
 
 <script>
 // ── state ──────────────────────────────────────────────────────────────────
-let currentRunId  = null;
-let pollInterval  = null;
-let lastSeq       = 0;
-let runStartTs    = null;
-let activeRowCols = [];   // td elements that have cell-active class
+let currentRunId     = null;
+let pollInterval     = null;
+let renderedSeqs     = new Set();  // prevents double-rendering (replaces lastSeq)
+let runStartTs       = null;
+let activeRowCols    = [];         // td elements with cell-active class
+let lastRenderedActor = null;      // for dispatch rows in swimlane
+let cfOpenGroups     = {};         // agentName → { group, workArea, returnAdded }
 
 // ── actor helpers ──────────────────────────────────────────────────────────
 const ACTOR_ORDER = ['supervisor', 'unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
@@ -272,6 +382,175 @@ function actorClass(actor) {
   if (actor === 'batcher_subagent')  return 'batcher';
   if (actor === 'scrubber_subagent') return 'scrubber';
   return 'supervisor';
+}
+
+function actorLabel(actor) {
+  const LABELS = {
+    supervisor:        'Supervisor',
+    unbilled_subagent: 'Unbilled',
+    batcher_subagent:  'Batcher',
+    scrubber_subagent: 'Scrubber',
+  };
+  return LABELS[actor] || actor;
+}
+
+// ── call flow (sequence diagram) ───────────────────────────────────────────
+const SUBAGENTS = ['unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
+
+function cfNode(actor) {
+  const el = document.createElement('span');
+  el.className = `cf-node ${actorClass(actor)}`;
+  el.textContent = actorLabel(actor);
+  return el;
+}
+
+function cfMakeRow(type, fromActor, toActor) {
+  // type: 'call' | 'return'
+  // call:   ▶ [Supervisor] ──→ [Subagent]
+  // return: ◀ [Supervisor] ←── [Subagent]
+  const row = document.createElement('div');
+  row.className = `cf-row cf-${type}`;
+
+  const icon = document.createElement('span');
+  icon.className = 'cf-icon';
+  icon.textContent = type === 'call' ? '▶' : '◀';
+  row.appendChild(icon);
+
+  // For CALL:   left=from(supervisor), arrow=──→, right=to(subagent)
+  // For RETURN: left=to(supervisor),   arrow=←──, right=from(subagent)
+  const leftActor  = type === 'call' ? fromActor : toActor;
+  const rightActor = type === 'call' ? toActor   : fromActor;
+  const arrowText  = type === 'call' ? '────────────→' : '←────────────';
+
+  row.appendChild(cfNode(leftActor));
+
+  const arrow = document.createElement('span');
+  arrow.className = 'cf-arrow';
+  arrow.textContent = arrowText;
+  row.appendChild(arrow);
+
+  row.appendChild(cfNode(rightActor));
+  return row;
+}
+
+function updateCallFlow(ev) {
+  const flow = document.getElementById('call-flow');
+  const body = document.getElementById('cf-body');
+  flow.classList.add('visible');
+
+  if (ev.actor === 'supervisor') {
+    if (SUBAGENTS.includes(ev.toolName)) {
+      // ── supervisor dispatching a subagent ──────────────────────────
+      const group = document.createElement('div');
+      group.className = 'cf-group';
+      body.appendChild(group);
+
+      group.appendChild(cfMakeRow('call', 'supervisor', ev.toolName));
+
+      const workArea = document.createElement('div');
+      workArea.className = 'cf-work-area';
+      group.appendChild(workArea);
+
+      cfOpenGroups[ev.toolName] = { group, workArea, returnAdded: false };
+
+    } else if (ev.toolName === 'submit_for_review') {
+      // ── final supervisor action ────────────────────────────────────
+      const row = document.createElement('div');
+      row.className = 'cf-submit';
+      const icon = document.createElement('span');
+      icon.className = 'cf-icon'; icon.textContent = '◉';
+      row.appendChild(icon);
+      row.appendChild(cfNode('supervisor'));
+      const arrow = document.createElement('span');
+      arrow.className = 'cf-arrow'; arrow.textContent = '────────────→';
+      row.appendChild(arrow);
+      const label = document.createElement('span');
+      label.className = 'cf-tool'; label.textContent = 'submit_for_review';
+      row.appendChild(label);
+      const sev = (ev.input && typeof ev.input === 'object') ? ev.input.severity : null;
+      if (sev) {
+        const d = document.createElement('span');
+        d.className = 'cf-detail';
+        d.innerHTML = `severity: <strong>${_esc(sev)}</strong>`;
+        row.appendChild(d);
+      }
+      body.appendChild(row);
+    }
+
+  } else if (SUBAGENTS.includes(ev.actor)) {
+    // ── subagent doing work ────────────────────────────────────────────
+    const state = cfOpenGroups[ev.actor];
+    if (!state) return;
+
+    // Work row: indented tool call + callout
+    const workRow = document.createElement('div');
+    workRow.className = 'cf-work';
+    const dot = document.createElement('span');
+    dot.className = 'cf-icon'; dot.textContent = '·';
+    workRow.appendChild(dot);
+    const toolSpan = document.createElement('span');
+    toolSpan.className = `cf-tool`;
+    toolSpan.textContent = ev.toolName || '—';
+    workRow.appendChild(toolSpan);
+    if (ev.output) {
+      const co = document.createElement('span');
+      co.className = 'cf-callout-inline';
+      co.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
+      workRow.appendChild(co);
+      const badge = document.createElement('span');
+      badge.className = `ev-badge ${ev.status === 'error' ? 'error' : 'success'}`;
+      badge.textContent = ev.status === 'error' ? '✗' : '✓';
+      workRow.appendChild(badge);
+    }
+    state.workArea.appendChild(workRow);
+
+    // Return row: show once we have output from the subagent's tool
+    if (ev.output && !state.returnAdded) {
+      const retRow = cfMakeRow('return', ev.actor, 'supervisor');
+      const co = document.createElement('span');
+      co.className = 'cf-callout-inline';
+      co.innerHTML = extractCallout(ev.toolName, ev.input, ev.output);
+      retRow.appendChild(co);
+      state.workArea.appendChild(retRow);
+      state.returnAdded = true;
+      delete cfOpenGroups[ev.actor];
+    }
+  }
+}
+
+// ── dispatch rows ──────────────────────────────────────────────────────────
+function addDispatchRow(fromActor, toActor) {
+  const tbody   = document.getElementById('swimlane-body');
+  const tr      = document.createElement('tr');
+  tr.className  = 'dispatch-row';
+
+  const tdTime  = document.createElement('td');
+  tdTime.className = 'cell-time';
+  tr.appendChild(tdTime);
+
+  const fromCls = actorClass(fromActor);
+  const toCls   = actorClass(toActor);
+
+  ACTOR_ORDER.forEach(actor => {
+    const td  = document.createElement('td');
+    td.className = `cell-${actorClass(actor)}`;
+
+    if (actor === fromActor) {
+      const span = document.createElement('span');
+      span.className = `dispatch-from ${fromCls}`;
+      span.textContent = '──→';
+      td.appendChild(span);
+    } else if (actor === toActor) {
+      const span = document.createElement('span');
+      span.className = `dispatch-to ${toCls}`;
+      span.textContent = `▸ ${actorLabel(toActor)}`;
+      td.appendChild(span);
+    }
+
+    tr.appendChild(td);
+  });
+
+  tbody.appendChild(tr);
 }
 
 // ── data callout extraction ────────────────────────────────────────────────
@@ -321,7 +600,16 @@ function formatRelTime(ts, startTs) {
 
 // ── event rendering ────────────────────────────────────────────────────────
 function renderEvent(ev) {
+  updateCallFlow(ev);
+
   const tbody = document.getElementById('swimlane-body');
+
+  // Dispatch row: thin indicator row showing the handoff between agents
+  if (lastRenderedActor !== null && lastRenderedActor !== ev.actor) {
+    addDispatchRow(lastRenderedActor, ev.actor);
+  }
+  lastRenderedActor = ev.actor;
+
   const tr = document.createElement('tr');
   const cls = actorClass(ev.actor);
 
@@ -415,6 +703,7 @@ function updateStatusBar(data) {
 // ── summary panel ──────────────────────────────────────────────────────────
 function showSummary(data) {
   clearActiveColumns();
+  cfOpenGroups = {};   // close any groups still pending on run completion/failure
 
   let lines = '—', batches = '—', errors = '—', severity = '—';
   for (const ev of (data.events ?? [])) {
@@ -466,7 +755,7 @@ function showSummary(data) {
 
 // ── polling ────────────────────────────────────────────────────────────────
 function startPolling(runId) {
-  lastSeq = 0;
+  renderedSeqs = new Set();
   pollInterval = setInterval(async () => {
     try {
       let data;
@@ -478,11 +767,11 @@ function startPolling(runId) {
       }
 
       const events = data.events ?? [];
-      const newEvents = events.filter(e => e.sequence > lastSeq);
-      newEvents.forEach(ev => renderEvent(ev));
-      if (events.length) {
-        lastSeq = Math.max(...events.map(e => e.sequence));
-      }
+      // Sort by sequence so supervisor dispatch (lower seq) always renders before
+      // the subagent's inner events (higher seq), even if inner events arrived first.
+      const sorted    = [...events].sort((a, b) => a.sequence - b.sequence);
+      const newEvents = sorted.filter(e => !renderedSeqs.has(e.sequence));
+      newEvents.forEach(ev => { renderEvent(ev); renderedSeqs.add(ev.sequence); });
 
       updateStatusBar({ ...data, events });
 
@@ -511,6 +800,12 @@ async function startRun() {
   document.getElementById('summary-text').textContent = '';
   document.getElementById('swimlane-wrap').classList.add('visible');
   clearActiveColumns();
+  // Reset call flow
+  document.getElementById('cf-body').innerHTML = '';
+  document.getElementById('call-flow').classList.remove('visible');
+  cfOpenGroups      = {};
+  renderedSeqs      = new Set();
+  lastRenderedActor = null;
 
   showStatusBar('Starting run…');
 
