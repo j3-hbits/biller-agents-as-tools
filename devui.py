@@ -7,12 +7,23 @@ Requires: AGENTAPI_BASE_URL env var (and optionally BILLER_AGENT_CODE, BILLER_MO
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse
+from starlette.routing import Route
+
+from biller_agent.api_client import HttpBillingApi
+from biller_agent.config import BillerConfig
+from biller_agent.run_flow import run_billing
 
 log = logging.getLogger("devui")
 
@@ -85,3 +96,103 @@ class CapturingApi:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._real, name)
+
+
+# ── in-memory store + thread pool ─────────────────────────────────────────────
+
+run_store: dict[int, RunEntry] = {}
+_executor = ThreadPoolExecutor(max_workers=4)
+
+
+# ── background worker ─────────────────────────────────────────────────────────
+
+def _run_worker(
+    run_id: int,
+    capturing: CapturingApi,
+    start_date: str,
+    end_date: str,
+    model_id: str,
+    region: str,
+    company_id: int,
+) -> None:
+    """Runs run_billing in a thread; updates RunEntry on completion or failure."""
+    try:
+        summary = run_billing(
+            capturing, run_id, start_date, end_date, model_id, region, company_id
+        )
+        capturing.close_run(run_id, status="NeedsReview", summary=summary)
+        run_store[run_id].status = "complete"
+        run_store[run_id].summary = summary
+    except Exception as exc:
+        log.exception("run_billing failed for run %d", run_id)
+        try:
+            capturing.close_run(run_id, status="Failed", error_message=str(exc))
+        except Exception:
+            pass
+        run_store[run_id].status = "failed"
+        run_store[run_id].error = str(exc)
+
+
+# ── endpoints ─────────────────────────────────────────────────────────────────
+
+async def get_index(request: Request) -> FileResponse:
+    return FileResponse(Path(__file__).parent / "devui.html")
+
+
+async def post_run(request: Request) -> JSONResponse:
+    body = await request.json()
+    company_id = int(body["companyId"])
+    start_date = str(body["startDate"])
+    end_date = str(body["endDate"])
+
+    cfg = BillerConfig.from_env()
+    real_api = HttpBillingApi(base_url=cfg.api_base_url, company_id=company_id)
+    run_meta = real_api.open_run(
+        agent_code=cfg.agent_code,
+        trigger_type="ad_hoc",
+        metadata={"startDate": start_date, "endDate": end_date},
+    )
+    run_id = int(run_meta["runId"])
+
+    run_store[run_id] = RunEntry()
+    capturing = CapturingApi(real_api, run_store, run_id=run_id)
+
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(
+        _executor,
+        _run_worker,
+        run_id, capturing, start_date, end_date,
+        cfg.model_id, cfg.region, company_id,
+    )
+
+    return JSONResponse({"runId": run_id})
+
+
+async def get_events(request: Request) -> JSONResponse:
+    run_id = int(request.path_params["run_id"])
+    entry = run_store.get(run_id)
+    if entry is None:
+        return JSONResponse({"error": "Run not found"}, status_code=404)
+    return JSONResponse({
+        "status": entry.status,
+        "events": entry.events,
+        "summary": entry.summary,
+        "error": entry.error,
+        "startTs": entry.start_ts,
+    })
+
+
+# ── app ───────────────────────────────────────────────────────────────────────
+
+app = Starlette(routes=[
+    Route("/", get_index),
+    Route("/run", post_run, methods=["POST"]),
+    Route("/events/{run_id:int}", get_events),
+])
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    uvicorn.run(app, host="127.0.0.1", port=3001, log_level="info")
