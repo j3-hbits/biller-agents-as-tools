@@ -1,5 +1,5 @@
 import time
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 import pytest
 
 # devui.py is at project root — importable directly when pytest runs from there
@@ -60,7 +60,8 @@ def test_append_action_forwards_to_real_backend():
         status="success",
     )
     real.append_action.assert_called_once()
-    _, kwargs = real.append_action.call_args
+    args, kwargs = real.append_action.call_args
+    assert args == (3, 5, "tool_call")   # run_id, sequence, action_type forwarded correctly
     assert kwargs["actor"] == "batcher_subagent"
     assert kwargs["tool_name"] == "create_batches_tool"
 

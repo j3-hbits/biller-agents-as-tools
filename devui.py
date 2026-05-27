@@ -35,7 +35,7 @@ class CapturingApi:
     def __init__(self, real: Any, store: dict[int, RunEntry], run_id: int) -> None:
         self._real = real
         self._store = store
-        self._run_id = run_id
+        self._run_id = run_id      # referenced in _run_worker (added in Task 3)
 
     def append_action(
         self,
