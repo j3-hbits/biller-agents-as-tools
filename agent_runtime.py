@@ -1,3 +1,7 @@
+import logging
+logging.basicConfig(level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from biller_agent.config import BillerConfig
 from biller_agent.api_client import HttpBillingApi
@@ -19,7 +23,7 @@ def invoke(payload):
     run_id = run["runId"]
     try:
         summary = run_billing(api, run_id, start_date, end_date,
-                              cfg.model_id, cfg.region)
+                              cfg.model_id, cfg.region, company_id)
         api.close_run(run_id, status="NeedsReview", summary=summary)
         return {"runId": run_id, "status": "NeedsReview", "summary": summary}
     except Exception as exc:
@@ -27,4 +31,6 @@ def invoke(payload):
         raise
 
 if __name__ == "__main__":
-    app.run()
+    # log_level="info" overrides the framework default of "warning", which silences
+    # all uvicorn startup messages and makes the tab appear dead after launch.
+    app.run(log_level="info")

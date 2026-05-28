@@ -97,7 +97,7 @@ body {
   border: 1px solid #1e3a5f;
   border-radius: 7px;
   margin-bottom: 16px;
-  max-height: 420px;
+  max-height: 480px;
   overflow-y: auto;
 }
 #event-log.visible { display: block; }
@@ -106,6 +106,29 @@ body {
   from { opacity:0; transform: translateY(4px); }
   to   { opacity:1; transform: translateY(0); }
 }
+
+/* ── shared row primitives ────────────────────────────────────────────────── */
+.el-pill {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  padding: 3px 10px; border-radius: 4px;
+  flex-shrink: 0; white-space: nowrap;
+}
+.el-pill.supervisor { background: #0d1f3c; color: #7dd3fc; border: 1px solid #1e4080; }
+.el-pill.unbilled   { background: #0a1f14; color: #4ade80; border: 1px solid #14532d; }
+.el-pill.batcher    { background: #180f2e; color: #a78bfa; border: 1px solid #3b0764; }
+.el-pill.scrubber   { background: #1e1508; color: #f59e0b; border: 1px solid #78350f; }
+
+.el-tool    { font-size: 13px; font-weight: 600; color: #cbd5e1; flex-shrink: 0; }
+.el-callout { font-size: 12px; color: #475569; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-callout strong { color: #94a3b8; }
+.el-spacer  { flex: 1; }
+.el-badge   { font-size: 9px; padding: 1px 6px; border-radius: 3px; font-weight: 600; flex-shrink: 0; }
+.el-badge.success { background: #14532d; color: #4ade80; }
+.el-badge.error   { background: #7f1d1d; color: #f87171; }
+.el-latency { color: #334155; font-size: 9px; flex-shrink: 0; }
+.el-time    { color: #1e2d40; font-size: 9px; flex-shrink: 0; }
+
+/* ── standalone row (submit_for_review, unknown) ──────────────────────────── */
 .el-row {
   display: flex;
   align-items: center;
@@ -117,26 +140,56 @@ body {
 }
 .el-row:last-child { border-bottom: none; }
 
-.el-pill {
-  font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase; padding: 3px 8px; border-radius: 3px;
-  flex-shrink: 0; white-space: nowrap;
+/* ── grouped flow: dispatch → tool(s) → return ───────────────────────────── */
+.flow-group {
+  border-bottom: 1px solid #0d1220;
 }
-.el-pill.supervisor { background: #0d1f3c; color: #7dd3fc; border: 1px solid #1e4080; }
-.el-pill.unbilled   { background: #0a1f14; color: #4ade80; border: 1px solid #14532d; }
-.el-pill.batcher    { background: #180f2e; color: #a78bfa; border: 1px solid #3b0764; }
-.el-pill.scrubber   { background: #1e1508; color: #f59e0b; border: 1px solid #78350f; }
+.flow-group:last-child { border-bottom: none; }
 
-.el-tool    { font-size: 13px; font-weight: 600; color: #cbd5e1; flex-shrink: 0; }
-.el-arrow   { font-size: 11px; color: #1e3a5f; flex-shrink: 0; }
-.el-callout { font-size: 12px; color: #475569; flex: 1; min-width: 0; }
-.el-callout strong { color: #94a3b8; }
-.el-spacer  { flex: 1; }
-.el-badge   { font-size: 9px; padding: 1px 6px; border-radius: 3px; font-weight: 600; flex-shrink: 0; }
-.el-badge.success { background: #14532d; color: #4ade80; }
-.el-badge.error   { background: #7f1d1d; color: #f87171; }
-.el-latency { color: #334155; font-size: 9px; flex-shrink: 0; }
-.el-time    { color: #1e2d40; font-size: 9px; flex-shrink: 0; }
+/* Dispatch header: [SUP] → subagent */
+.fl-dispatch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 8px;
+  border-bottom: 1px solid #08111f;
+  animation: fadeSlideIn 0.22s ease forwards;
+  opacity: 0;
+}
+
+/* Indented tool-call rows */
+.fl-body {
+  margin-left: 52px;
+  border-left: 2px solid #0f1e30;
+  background: #060b14;
+}
+.fl-tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #0a0f1a;
+  animation: fadeSlideIn 0.18s ease forwards;
+  opacity: 0;
+}
+.fl-tool:last-child { border-bottom: none; }
+
+/* Return footer: [SUP] ← subagent */
+.fl-return {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 9px;
+  background: #05090f;
+  border-top: 1px solid #08111f;
+  animation: fadeSlideIn 0.22s ease forwards;
+  opacity: 0;
+  animation-delay: 0.08s;
+}
+
+/* Arrow decorations */
+.fl-arrow-out { color: #2563eb; font-size: 14px; font-weight: 800; flex-shrink: 0; }
+.fl-arrow-in  { color: #22c55e; font-size: 14px; font-weight: 800; flex-shrink: 0; }
 
 /* ── summary panel ───────────────────────────────────────────────────────── */
 #summary-panel {
@@ -148,15 +201,24 @@ body {
 }
 #summary-panel.visible { display: block; }
 .summary-title { color: #7dd3fc; font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px; font-weight: 700; }
-.summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 20px; }
-.stat-label { color: #64748b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
-.stat-value { color: #e2e8f0; font-size: 36px; font-weight: 700; line-height: 1; }
+.summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin-bottom: 20px; }
+.stat-label    { color: #64748b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+.stat-value    { color: #e2e8f0; font-size: 36px; font-weight: 700; line-height: 1; }
+.stat-subtext  { color: #475569; font-size: 11px; margin-top: 5px; }
 .sev-badge  { display: inline-block; padding: 4px 14px; border-radius: 4px; font-size: 18px; font-weight: 700; }
 .sev-low    { background: #14532d; color: #4ade80; }
 .sev-medium { background: #78350f; color: #fcd34d; }
 .sev-high   { background: #7f1d1d; color: #f87171; }
 .summary-text { color: #94a3b8; font-size: 15px; line-height: 1.75; margin-top: 14px; }
 .error-text   { color: #f87171; font-size: 15px; line-height: 1.75; margin-top: 14px; }
+/* ── token breakdown row ─────────────────────────────────────────────────── */
+.token-breakdown { margin-top: 20px; padding-top: 16px; border-top: 1px solid #1e2d40; }
+.token-breakdown-label { color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+.token-agent-pills { display: flex; gap: 10px; flex-wrap: wrap; }
+.token-agent-pill  { background: #0f172a; border: 1px solid #1e2d40; border-radius: 7px; padding: 10px 16px; min-width: 110px; }
+.tap-name  { color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.tap-total { color: #e2e8f0; font-size: 20px; font-weight: 700; line-height: 1; }
+.tap-inout { color: #475569; font-size: 10px; margin-top: 4px; }
 
 /* ── scrub error detail list ─────────────────────────────────────────────── */
 .scrub-error-list { margin-top: 22px; }
@@ -212,7 +274,7 @@ body {
   overflow: hidden;
 }
 #flow-graph.visible { display: block; }
-#graph-svg { width: 100%; height: 160px; display: block; }
+#graph-svg { width: 100%; height: 200px; display: block; }
 
 /* ── graph / log divider bar ─────────────────────────────────────────────── */
 #graph-divider {
@@ -264,7 +326,7 @@ body {
 
 <!-- Live flow graph (shown/reset by startRun() — wired in Task 5) -->
 <div id="flow-graph">
-  <svg id="graph-svg" width="100%" height="160" aria-hidden="true"></svg>
+  <svg id="graph-svg" width="100%" height="200" aria-hidden="true"></svg>
 </div>
 <!-- Graph / log divider (shown/reset by startRun() — wired in Task 5) -->
 <div id="graph-divider">
@@ -296,9 +358,18 @@ body {
       <div class="stat-label">Severity</div>
       <div class="stat-value" id="stat-severity">—</div>
     </div>
+    <div>
+      <div class="stat-label">Tokens Used</div>
+      <div class="stat-value" id="stat-tokens">—</div>
+      <div class="stat-subtext" id="stat-tokens-detail"></div>
+    </div>
   </div>
   <div id="summary-text" class="summary-text"></div>
   <div id="error-text"   class="error-text"   style="display:none"></div>
+  <div id="token-breakdown" class="token-breakdown" style="display:none">
+    <div class="token-breakdown-label">Token usage per agent</div>
+    <div class="token-agent-pills" id="token-agent-pills"></div>
+  </div>
   <div id="scrub-error-list" class="scrub-error-list" style="display:none"></div>
 </div>
 
@@ -308,6 +379,7 @@ let currentRunId     = null;
 let pollInterval     = null;
 let renderedSeqs     = new Set();  // prevents double-rendering (replaces lastSeq)
 let runStartTs       = null;
+let flowGroups       = {};         // subagentName → { container, dispRow, bodyEl, retRow }
 
 // ── graph state ────────────────────────────────────────────────────────────
 let GRAPH_COORDS     = {};         // nodeId → { x, y } — recomputed on drawGraph/resize
@@ -344,13 +416,13 @@ function computeGraphCoords() {
   const col2 = Math.round(w * 0.50);
   const col3 = Math.round(w * 0.80);
   return {
-    supervisor:        { x: col2, y: 28  },
-    unbilled_subagent: { x: col1, y: 90  },
-    batcher_subagent:  { x: col2, y: 90  },
-    scrubber_subagent: { x: col3, y: 90  },
-    fetch_tool:        { x: col1, y: 145 },
-    batch_tool:        { x: col2, y: 145 },
-    scrub_tool:        { x: col3, y: 145 },
+    supervisor:        { x: col2, y: 42  },  // r=36
+    unbilled_subagent: { x: col1, y: 122 },  // r=28
+    batcher_subagent:  { x: col2, y: 122 },
+    scrubber_subagent: { x: col3, y: 122 },
+    fetch_tool:        { x: col1, y: 178 },  // box h=24
+    batch_tool:        { x: col2, y: 178 },
+    scrub_tool:        { x: col3, y: 178 },
   };
 }
 
@@ -383,35 +455,35 @@ function drawGraph() {
     }));
   }
 
-  // SUP node (always full opacity — orchestrator is always "present")
+  // Supervisor node (r=36, always full opacity)
   const supG = el('g', { 'data-node': 'supervisor' });
-  supG.appendChild(el('circle', { cx: C.supervisor.x, cy: C.supervisor.y, r: '18', fill: '#0d1f3c', stroke: '#3b82f6', 'stroke-width': '2' }));
-  supG.appendChild(el('text',   { x: C.supervisor.x, y: C.supervisor.y + 4, 'text-anchor': 'middle', fill: '#7dd3fc', 'font-size': '9', 'font-weight': 'bold' }, 'SUP'));
+  supG.appendChild(el('circle', { cx: C.supervisor.x, cy: C.supervisor.y, r: '36', fill: '#0d1f3c', stroke: '#3b82f6', 'stroke-width': '2' }));
+  supG.appendChild(el('text',   { x: C.supervisor.x, y: C.supervisor.y + 4, 'text-anchor': 'middle', fill: '#7dd3fc', 'font-size': '10', 'font-weight': 'bold' }, 'Supervisor'));
   svg.appendChild(supG);
 
-  // Subagent nodes (dim when idle)
+  // Subagent nodes (r=28, dim when idle)
   const subDefs = [
-    { id: 'unbilled_subagent', label: 'UNB', color: '#4ade80', bg: '#0a1f14', border: '#14532d' },
-    { id: 'batcher_subagent',  label: 'BAT', color: '#a78bfa', bg: '#180f2e', border: '#3b0764' },
-    { id: 'scrubber_subagent', label: 'SCR', color: '#f59e0b', bg: '#1e1508', border: '#78350f' },
+    { id: 'unbilled_subagent', label: 'Unbilled', color: '#4ade80', bg: '#0a1f14', border: '#14532d' },
+    { id: 'batcher_subagent',  label: 'Batcher',  color: '#a78bfa', bg: '#180f2e', border: '#3b0764' },
+    { id: 'scrubber_subagent', label: 'Scrubber', color: '#f59e0b', bg: '#1e1508', border: '#78350f' },
   ];
   for (const n of subDefs) {
     const g = el('g', { 'data-node': n.id, opacity: '0.35' });
-    g.appendChild(el('circle', { cx: C[n.id].x, cy: C[n.id].y, r: '15', fill: n.bg, stroke: n.border, 'stroke-width': '1.5' }));
-    g.appendChild(el('text',   { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '8', 'font-weight': 'bold' }, n.label));
+    g.appendChild(el('circle', { cx: C[n.id].x, cy: C[n.id].y, r: '28', fill: n.bg, stroke: n.border, 'stroke-width': '1.5' }));
+    g.appendChild(el('text',   { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '9', 'font-weight': 'bold' }, n.label));
     svg.appendChild(g);
   }
 
-  // Tool boxes (very dim when idle)
+  // Tool boxes (80×24, very dim when idle)
   const toolDefs = [
-    { id: 'fetch_tool', label: 'fetch', color: '#4ade80', bg: '#060f09', border: '#14532d' },
-    { id: 'batch_tool', label: 'batch', color: '#a78bfa', bg: '#0d0916', border: '#3b0764' },
-    { id: 'scrub_tool', label: 'scrub', color: '#f59e0b', bg: '#100c04', border: '#78350f' },
+    { id: 'fetch_tool', label: 'Fetch Tool', color: '#4ade80', bg: '#060f09', border: '#14532d' },
+    { id: 'batch_tool', label: 'Batch Tool', color: '#a78bfa', bg: '#0d0916', border: '#3b0764' },
+    { id: 'scrub_tool', label: 'Scrub Tool', color: '#f59e0b', bg: '#100c04', border: '#78350f' },
   ];
   for (const n of toolDefs) {
     const g = el('g', { 'data-node': n.id, opacity: '0.2' });
-    g.appendChild(el('rect', { x: C[n.id].x - 20, y: C[n.id].y - 10, width: '40', height: '20', rx: '4', fill: n.bg, stroke: n.border, 'stroke-width': '1' }));
-    g.appendChild(el('text', { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '7' }, n.label));
+    g.appendChild(el('rect', { x: C[n.id].x - 40, y: C[n.id].y - 12, width: '80', height: '24', rx: '5', fill: n.bg, stroke: n.border, 'stroke-width': '1' }));
+    g.appendChild(el('text', { x: C[n.id].x, y: C[n.id].y + 4, 'text-anchor': 'middle', fill: n.color, 'font-size': '8.5' }, n.label));
     svg.appendChild(g);
   }
 }
@@ -494,7 +566,7 @@ const NODE_COLORS = {
   scrub_tool:        '#f59e0b',
 };
 const NODE_RADII = {
-  supervisor: 18, unbilled_subagent: 15, batcher_subagent: 15, scrubber_subagent: 15,
+  supervisor: 36, unbilled_subagent: 28, batcher_subagent: 28, scrubber_subagent: 28,
 };
 
 function setNodeActive(nodeId) {
@@ -613,11 +685,11 @@ function _evOutput(o) {
 }
 
 function actorPill(actor) {
-  if (actor === 'supervisor')        return 'SUP';
-  if (actor === 'unbilled_subagent') return 'UNB';
-  if (actor === 'batcher_subagent')  return 'BAT';
-  if (actor === 'scrubber_subagent') return 'SCR';
-  return actor.slice(0, 3).toUpperCase();
+  if (actor === 'supervisor')        return 'Supervisor';
+  if (actor === 'unbilled_subagent') return 'Unbilled';
+  if (actor === 'batcher_subagent')  return 'Batcher';
+  if (actor === 'scrubber_subagent') return 'Scrubber';
+  return actor;
 }
 
 // ── graph animation driver ────────────────────────────────────────────────
@@ -703,50 +775,30 @@ function formatRelTime(ts, startTs) {
   return Math.floor(ms / 60000) + 'm' + Math.round((ms % 60000) / 1000) + 's';
 }
 
-// ── event rendering ────────────────────────────────────────────────────────
-function renderEvent(ev) {
-  updateGraphAnimation(ev);
-  runEventCount++;
-  document.getElementById('gd-events').textContent = `${runEventCount} event${runEventCount === 1 ? '' : 's'}`;
-  updateDividerAgent(ev);
+// ── event rendering helpers ────────────────────────────────────────────────
 
-  const log = document.getElementById('event-log');
-  const cls = actorClass(ev.actor);
-  const isDispatch = ev.actor === 'supervisor' && SUBAGENTS.includes(ev.toolName);
+/** Insert `el` (with data-sequence set) into `parent` in sequence order. */
+function _insertBySeq(parent, el, seq) {
+  el.dataset.sequence = seq;
+  const children = parent.querySelectorAll(':scope > [data-sequence]');
+  let insertBefore = null;
+  for (const ch of children) {
+    if (parseInt(ch.dataset.sequence, 10) > seq) { insertBefore = ch; break; }
+  }
+  if (insertBefore) parent.insertBefore(el, insertBefore);
+  else              parent.appendChild(el);
+}
 
-  const row = document.createElement('div');
-  row.className = 'el-row';
-
-  // Actor pill
+/** Build an actor pill span. */
+function _makePill(actor) {
   const pill = document.createElement('span');
-  pill.className = `el-pill ${cls}`;
-  pill.textContent = actorPill(ev.actor);
-  row.appendChild(pill);
+  pill.className = `el-pill ${actorClass(actor)}`;
+  pill.textContent = actorPill(actor);
+  return pill;
+}
 
-  // Tool / action name
-  const tool = document.createElement('span');
-  tool.className = 'el-tool';
-  tool.textContent = ev.toolName || ev.actionType || '—';
-  row.appendChild(tool);
-
-  // Arrow hint for supervisor-→-subagent dispatches
-  if (isDispatch) {
-    const arrow = document.createElement('span');
-    arrow.className = 'el-arrow';
-    arrow.textContent = '→';
-    row.appendChild(arrow);
-  }
-
-  // Callout: result summary
-  const calloutHtml = extractCallout(ev.toolName, ev.input, ev.output);
-  if (calloutHtml) {
-    const co = document.createElement('span');
-    co.className = 'el-callout';
-    co.innerHTML = calloutHtml;
-    row.appendChild(co);
-  }
-
-  // Push badge + latency + time to the right
+/** Append badge, optional latency, and rel-time to a row element. */
+function _appendMeta(row, ev) {
   const sp = document.createElement('span'); sp.className = 'el-spacer'; row.appendChild(sp);
 
   const badge = document.createElement('span');
@@ -767,21 +819,144 @@ function renderEvent(ev) {
   time.className = 'el-time';
   time.textContent = formatRelTime(ev.ts, runStartTs);
   row.appendChild(time);
+}
 
-  // Insert in sequence order, not arrival order.
-  // Supervisor dispatch events (seq=N) are recorded *after* their inner subagent
-  // events (seq=N+1…) because after_tool fires when the whole subagent finishes.
-  // A second poll can deliver seq=1 after seq=2 is already rendered — inserting
-  // by sequence keeps the list in logical call order regardless of poll timing.
-  row.dataset.sequence = ev.sequence;
-  const existing = log.querySelectorAll('.el-row');
-  let insertBefore = null;
-  for (const r of existing) {
-    if (parseInt(r.dataset.sequence, 10) > ev.sequence) { insertBefore = r; break; }
+/** Add a callout span if content is available. */
+function _appendCallout(row, toolName, input, output) {
+  const html = extractCallout(toolName, input, output);
+  if (html) {
+    const co = document.createElement('span');
+    co.className = 'el-callout';
+    co.innerHTML = html;
+    row.appendChild(co);
   }
-  if (insertBefore) log.insertBefore(row, insertBefore);
-  else              log.appendChild(row);
+}
 
+// ── grouped flow state helpers ─────────────────────────────────────────────
+/**
+ * flowGroups is keyed by SUBAGENT NAME (not supervisor seq).
+ *
+ * Why: audit records inner (tool) events BEFORE outer (supervisor) events,
+ * so when a tool event (seq=2) arrives in poll-1, the supervisor event (seq=1)
+ * hasn't been recorded yet. Keying by actor name lets us create a placeholder
+ * group immediately and backfill its dispatch/return rows when the supervisor
+ * event arrives in poll-2.
+ *
+ * Layout:
+ *   [Supervisor] → Unbilled           ← fl-dispatch (filled by supervisor event)
+ *     [Unbilled] fetch_unbilled_tool  ← fl-tool     (appended by subagent event)
+ *   [Supervisor] ← Unbilled  "…"      ← fl-return   (filled by supervisor event)
+ */
+function _getOrCreateGroup(subagentName) {
+  if (flowGroups[subagentName]) return flowGroups[subagentName];
+
+  const container = document.createElement('div');
+  container.className = 'flow-group';
+
+  // Dispatch row — starts empty, filled when supervisor event arrives
+  const dispRow = document.createElement('div');
+  dispRow.className = 'fl-dispatch';
+  container.appendChild(dispRow);
+
+  // Body — tool rows appended here
+  const body = document.createElement('div');
+  body.className = 'fl-body';
+  container.appendChild(body);
+
+  // Return row — starts empty, filled when supervisor event arrives
+  const retRow = document.createElement('div');
+  retRow.className = 'fl-return';
+  container.appendChild(retRow);
+
+  const grp = { container, dispRow, bodyEl: body, retRow };
+  flowGroups[subagentName] = grp;
+  return grp;
+}
+
+function _fillDispatch(dispRow, subagentName) {
+  dispRow.innerHTML = '';
+  dispRow.appendChild(_makePill('supervisor'));
+  const arrOut = document.createElement('span');
+  arrOut.className = 'fl-arrow-out'; arrOut.textContent = '→';
+  dispRow.appendChild(arrOut);
+  const t = document.createElement('span');
+  t.className = 'el-tool'; t.textContent = actorLabel(subagentName);
+  dispRow.appendChild(t);
+}
+
+function _fillReturn(retRow, ev) {
+  retRow.innerHTML = '';
+  retRow.appendChild(_makePill('supervisor'));
+  const arrIn = document.createElement('span');
+  arrIn.className = 'fl-arrow-in'; arrIn.textContent = '←';
+  retRow.appendChild(arrIn);
+  const t = document.createElement('span');
+  t.className = 'el-tool'; t.textContent = actorLabel(ev.toolName);
+  retRow.appendChild(t);
+  _appendCallout(retRow, ev.toolName, ev.input, ev.output);
+  _appendMeta(retRow, ev);
+}
+
+// ── event rendering ────────────────────────────────────────────────────────
+function renderEvent(ev) {
+  updateGraphAnimation(ev);
+  runEventCount++;
+  document.getElementById('gd-events').textContent = `${runEventCount} event${runEventCount === 1 ? '' : 's'}`;
+  updateDividerAgent(ev);
+
+  const log = document.getElementById('event-log');
+
+  // ── Supervisor dispatching to / returning from a subagent ─────────────────
+  if (ev.actor === 'supervisor' && SUBAGENTS.includes(ev.toolName)) {
+    const grp = _getOrCreateGroup(ev.toolName);
+
+    // Fill dispatch header and return footer (both come from the same supervisor event)
+    _fillDispatch(grp.dispRow, ev.toolName);
+    _fillReturn(grp.retRow, ev);
+
+    if (grp.container.parentNode === log) {
+      // Already inserted by an early tool event — reposition to supervisor's (lower) seq
+      grp.container.remove();
+    }
+    _insertBySeq(log, grp.container, ev.sequence);
+    grp.container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  // ── Subagent tool call ───────────────────────────────────────────────────
+  if (SUBAGENTS.includes(ev.actor)) {
+    // Get (or create placeholder for) this subagent's group
+    const grp = _getOrCreateGroup(ev.actor);
+
+    const toolRow = document.createElement('div');
+    toolRow.className = 'fl-tool';
+    toolRow.appendChild(_makePill(ev.actor));
+    const toolSpan = document.createElement('span');
+    toolSpan.className = 'el-tool'; toolSpan.textContent = ev.toolName || '—';
+    toolRow.appendChild(toolSpan);
+    _appendCallout(toolRow, ev.toolName, ev.input, ev.output);
+    _appendMeta(toolRow, ev);
+    grp.bodyEl.appendChild(toolRow);
+
+    // Insert group into DOM if not yet there (placeholder position = tool's seq)
+    if (!grp.container.parentNode) {
+      _insertBySeq(log, grp.container, ev.sequence);
+    }
+    toolRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  // ── Standalone actions (submit_for_review, unknown) ──────────────────────
+  const row = document.createElement('div');
+  row.className = 'el-row';
+  row.appendChild(_makePill(ev.actor));
+  const toolSpan = document.createElement('span');
+  toolSpan.className = 'el-tool'; toolSpan.textContent = ev.toolName || ev.actionType || '—';
+  row.appendChild(toolSpan);
+  _appendCallout(row, ev.toolName, ev.input, ev.output);
+  _appendMeta(row, ev);
+
+  _insertBySeq(log, row, ev.sequence);
   row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -891,6 +1066,36 @@ function showSummary(data) {
   document.getElementById('stat-lines').textContent   = lines;
   document.getElementById('stat-batches').textContent = batches;
   document.getElementById('stat-errors').textContent  = errors;
+
+  const tu = data.tokenUsage;
+  const ACTOR_TOKEN_ORDER  = ['supervisor', 'unbilled_subagent', 'batcher_subagent', 'scrubber_subagent'];
+  const ACTOR_TOKEN_LABELS = { supervisor: 'Supervisor', unbilled_subagent: 'Unbilled',
+                                batcher_subagent: 'Batcher', scrubber_subagent: 'Scrubber' };
+  const tokenBreakdownEl = document.getElementById('token-breakdown');
+  const tokenPillsEl     = document.getElementById('token-agent-pills');
+  if (tu && Object.keys(tu).length > 0) {
+    // Compute run total from per-agent values
+    const totalIn  = Object.values(tu).reduce((s, u) => s + (u.inputTokens  || 0), 0);
+    const totalOut = Object.values(tu).reduce((s, u) => s + (u.outputTokens || 0), 0);
+    const total    = Object.values(tu).reduce((s, u) => s + (u.totalTokens  || 0), 0);
+    document.getElementById('stat-tokens').textContent        = total.toLocaleString();
+    document.getElementById('stat-tokens-detail').textContent = `${totalIn.toLocaleString()} in / ${totalOut.toLocaleString()} out`;
+    // Per-agent pills
+    let pillsHtml = '';
+    for (const actor of ACTOR_TOKEN_ORDER) {
+      const u = tu[actor];
+      if (!u) continue;
+      pillsHtml += `<div class="token-agent-pill">
+        <div class="tap-name">${ACTOR_TOKEN_LABELS[actor] || actor}</div>
+        <div class="tap-total">${u.totalTokens.toLocaleString()}</div>
+        <div class="tap-inout">${u.inputTokens.toLocaleString()} in / ${u.outputTokens.toLocaleString()} out</div>
+      </div>`;
+    }
+    tokenPillsEl.innerHTML = pillsHtml;
+    tokenBreakdownEl.style.display = 'block';
+  } else {
+    tokenBreakdownEl.style.display = 'none';
+  }
 
   const sevEl = document.getElementById('stat-severity');
   const sevMap = { low: 'sev-low', medium: 'sev-medium', high: 'sev-high' };
@@ -1025,13 +1230,18 @@ async function startRun() {
   document.getElementById('summary-panel').classList.remove('visible');
   document.getElementById('error-text').style.display = 'none';
   document.getElementById('summary-text').textContent = '';
+  document.getElementById('stat-tokens').textContent        = '—';
+  document.getElementById('stat-tokens-detail').textContent = '';
+  document.getElementById('token-breakdown').style.display  = 'none';
+  document.getElementById('token-agent-pills').innerHTML    = '';
   const _sel = document.getElementById('scrub-error-list');
   _sel.style.display = 'none'; _sel.innerHTML = '';
-  // Reset event log
+  // Reset event log and grouped flow state
   const _log = document.getElementById('event-log');
   _log.innerHTML = '';
   _log.classList.add('visible');
   renderedSeqs = new Set();
+  flowGroups   = {};
 
   // Reset + show graph
   activeGlowEls = {};

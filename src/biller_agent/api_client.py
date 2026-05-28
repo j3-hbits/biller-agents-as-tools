@@ -1,6 +1,10 @@
 from __future__ import annotations
 from typing import Any, Protocol
+import json
+import logging
 import httpx
+
+_log = logging.getLogger("biller.api")
 
 class BillingApi(Protocol):
     def open_run(self, agent_code: str, trigger_type: str,
@@ -58,13 +62,13 @@ class HttpBillingApi:
             "sequence": sequence, "actionType": action_type,
             "status": status, "actor": actor,
         }
-        if tool_name is not None:       body["toolName"] = tool_name
-        if input is not None:           body["input"] = input
-        if output is not None:          body["output"] = output
+        if tool_name is not None:          body["toolName"] = tool_name
+        if input is not None:              body["input"] = input
+        if output is not None:             body["output"] = output
         if decision_rationale is not None: body["decisionRationale"] = decision_rationale
         if model_step_latency_ms is not None: body["modelStepLatencyMs"] = model_step_latency_ms
-        if error_message is not None:   body["errorMessage"] = error_message
-        if parent_sequence is not None: body["parentSequence"] = parent_sequence
+        if error_message is not None:      body["errorMessage"] = error_message
+        if parent_sequence is not None:    body["parentSequence"] = parent_sequence
         r = self._http.post("/agent/actions", headers=self._run_headers(run_id), json=body)
         r.raise_for_status()
         return r.json()
@@ -88,8 +92,11 @@ class HttpBillingApi:
         return r.json()
 
     def create_invoices(self, run_id, payload):
+        _log.info("→ POST /tools/billing/create-invoices  body=%s", _compact(payload))
         r = self._http.post("/tools/billing/create-invoices",
                             headers=self._run_headers(run_id), json=payload)
+        _log.info("← POST /tools/billing/create-invoices  status=%d  body=%s",
+                  r.status_code, _compact(r.json() if r.content else {}))
         r.raise_for_status()
         return r.json()
 
@@ -105,3 +112,8 @@ class HttpBillingApi:
         r = self._http.get(path, headers=self._run_headers(run_id))
         r.raise_for_status()
         return r.json()
+
+
+def _compact(obj: Any, max_len: int = 400) -> str:
+    s = json.dumps(obj, default=str, separators=(",", ":"))
+    return s if len(s) <= max_len else s[:max_len] + "…"

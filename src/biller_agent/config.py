@@ -18,6 +18,6 @@ class BillerConfig:
             api_base_url=base_url,
             agent_code=os.environ.get("BILLER_AGENT_CODE", "BILLING"),
             model_id=os.environ.get(
-                "BILLER_MODEL_ID", "anthropic.claude-sonnet-4-20250514-v1:0"),
-            region=os.environ.get("AWS_REGION", "us-west-2"),
+                "BILLER_MODEL_ID", "apac.amazon.nova-pro-v1:0"),
+            region=os.environ.get("AWS_REGION", "ap-south-1"),
         )

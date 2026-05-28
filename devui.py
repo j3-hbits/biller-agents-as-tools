@@ -34,6 +34,7 @@ class RunEntry:
     events: list[dict] = field(default_factory=list)
     status: str = "running"          # running | complete | failed
     summary: str | None = None
+    token_usage: dict | None = None
     error: str | None = None
     start_ts: float = field(default_factory=time.time)
 
@@ -117,12 +118,13 @@ def _run_worker(
 ) -> None:
     """Runs run_billing in a thread; updates RunEntry on completion or failure."""
     try:
-        summary = run_billing(
+        summary, token_usage = run_billing(
             capturing, run_id, start_date, end_date, model_id, region, company_id
         )
         capturing.close_run(run_id, status="NeedsReview", summary=summary)
         run_store[run_id].status = "complete"
         run_store[run_id].summary = summary
+        run_store[run_id].token_usage = token_usage
     except Exception as exc:
         log.exception("run_billing failed for run %d", run_id)
         try:
@@ -188,20 +190,33 @@ async def get_events(request: Request) -> JSONResponse:
     if entry is None:
         return JSONResponse({"error": "Run not found"}, status_code=404)
     return JSONResponse({
-        "status":  entry.status,
-        "events":  list(entry.events),   # snapshot to avoid concurrent mutation
-        "summary": entry.summary,
-        "error":   entry.error,
-        "startTs": entry.start_ts,
+        "status":     entry.status,
+        "events":     list(entry.events),   # snapshot to avoid concurrent mutation
+        "summary":    entry.summary,
+        "tokenUsage": entry.token_usage,
+        "error":      entry.error,
+        "startTs":    entry.start_ts,
     })
 
 
 # ── app ───────────────────────────────────────────────────────────────────────
 
+async def get_debug(request: Request) -> JSONResponse:
+    """Return raw events for a run — useful for diagnosing parser mismatches."""
+    run_id = int(request.path_params["run_id"])
+    entry = run_store.get(run_id)
+    if entry is None:
+        return JSONResponse({"error": "Run not found"}, status_code=404)
+    scrub_evs = [e for e in entry.events if e.get("toolName") in
+                 ("scrub_tool", "scrubber_subagent")]
+    return JSONResponse({"scrub_events": scrub_evs})
+
+
 app = Starlette(routes=[
     Route("/", get_index),
     Route("/run", post_run, methods=["POST"]),
     Route("/events/{run_id:int}", get_events),
+    Route("/debug/{run_id:int}", get_debug),
 ])
 
 if __name__ == "__main__":

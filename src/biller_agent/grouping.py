@@ -19,35 +19,48 @@ class PatientRef:
     insurance_profile_id: int
 
 @dataclass
-class InsurerGroup:
-    insurance_profile_id: int
+class BatchGroup:
+    has_multiple_funding_sources: bool
     patients: list[PatientRef] = field(default_factory=list)
     line_count: int = 0
     total_amount: Decimal = field(default_factory=lambda: Decimal("0"))
 
 @dataclass
 class GroupingResult:
-    groups: list[InsurerGroup]
+    groups: list[BatchGroup]
     ungroupable: list[UnbilledLine]
 
-def group_by_insurer(lines: list[UnbilledLine]) -> GroupingResult:
-    groups: dict[int, InsurerGroup] = {}
-    seen_patients: dict[int, set[int]] = {}   # insurer -> patient ids
+def group_into_batches(lines: list[UnbilledLine]) -> GroupingResult:
+    """All lines with a valid insurance profile → one batch.
+    Each patient is deduped but retains their own customer_id and insurance_profile_id.
+    Lines with no insurance profile (id=0 or None) are quarantined."""
+    patients: list[PatientRef] = []
+    seen_patients: set[int] = set()
+    insurer_ids: set[int] = set()
     ungroupable: list[UnbilledLine] = []
+    line_count = 0
+    total_amount = Decimal("0")
 
     for line in lines:
-        ipid = line.insurance_profile_id
-        if ipid is None or ipid == 0:        # 0 or None -> no insurer
+        if line.insurance_profile_id is None or line.insurance_profile_id == 0:
             ungroupable.append(line)
             continue
-        g = groups.setdefault(ipid, InsurerGroup(insurance_profile_id=ipid))
-        seen = seen_patients.setdefault(ipid, set())
-        g.line_count += 1
-        g.total_amount += line.amount
-        if line.patient_id not in seen:
-            seen.add(line.patient_id)
-            g.patients.append(PatientRef(
+        insurer_ids.add(line.insurance_profile_id)
+        line_count += 1
+        total_amount += line.amount
+        if line.patient_id not in seen_patients:
+            seen_patients.add(line.patient_id)
+            patients.append(PatientRef(
                 patient_id=line.patient_id, customer_id=line.customer_id,
-                customer_name=line.customer_name, insurance_profile_id=ipid))
+                customer_name=line.customer_name,
+                insurance_profile_id=line.insurance_profile_id))
 
-    return GroupingResult(groups=list(groups.values()), ungroupable=ungroupable)
+    if not patients:
+        return GroupingResult(groups=[], ungroupable=ungroupable)
+
+    group = BatchGroup(
+        has_multiple_funding_sources=len(insurer_ids) > 1,
+        patients=patients,
+        line_count=line_count,
+        total_amount=total_amount)
+    return GroupingResult(groups=[group], ungroupable=ungroupable)

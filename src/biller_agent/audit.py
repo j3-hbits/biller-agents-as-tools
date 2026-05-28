@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import logging
 import time
 from typing import Any
 from strands.hooks import (
@@ -7,6 +8,8 @@ from strands.hooks import (
     BeforeToolCallEvent, AfterToolCallEvent,
 )
 from .api_client import BillingApi
+
+log = logging.getLogger(__name__)
 
 class AuditState:
     """Shared across all per-agent hooks in one run. Single-threaded assumption:
@@ -61,31 +64,45 @@ class BillingAuditHook(HookProvider):
         registry.add_callback(AfterToolCallEvent, self.after_tool)
 
     def before_tool(self, event: BeforeToolCallEvent) -> None:
-        name = event.tool_use["name"]
+        try:
+            name = event.tool_use["name"]
+        except (AttributeError, KeyError, TypeError) as exc:
+            log.error("audit before_tool: cannot read event.tool_use: %s | event=%r", exc, event)
+            return
         seq = self._state.next_sequence()
         self._pending.setdefault(name, []).append(seq)
         self._state.mark_start(seq)
-        self._state.push(seq)               # this call becomes the parent of nested calls
+        self._state.push(seq)
 
     def after_tool(self, event: AfterToolCallEvent) -> None:
-        name = event.tool_use["name"]
+        try:
+            name = event.tool_use["name"]
+        except (AttributeError, KeyError, TypeError) as exc:
+            log.error("audit after_tool: cannot read event.tool_use: %s | event=%r", exc, event)
+            return
         stack = self._pending.get(name)
         seq = stack.pop() if stack else self._state.next_sequence()
-        self._state.pop()                   # remove self; stack top is now the enclosing call
+        self._state.pop()
         parent = self._state.current_parent()
         status = "error" if event.exception is not None else "success"
-        self._api.append_action(
-            run_id=self._run_id, sequence=seq, action_type="tool_call",
-            actor=self._actor, parent_sequence=parent, tool_name=name,
-            input=_coerce(event.tool_use.get("input")),
-            output=None if event.exception else _coerce(getattr(event, "result", None)),
-            status=status,
-            error_message=str(event.exception) if event.exception else None,
-            model_step_latency_ms=self._state.latency_ms(seq))
+        try:
+            self._api.append_action(
+                run_id=self._run_id, sequence=seq, action_type="tool_call",
+                actor=self._actor, parent_sequence=parent, tool_name=name,
+                input=_coerce(event.tool_use.get("input")),
+                output=None if event.exception else _coerce(getattr(event, "result", None)),
+                status=status,
+                error_message=str(event.exception) if event.exception else None,
+                model_step_latency_ms=self._state.latency_ms(seq))
+        except Exception as exc:
+            log.error("audit after_tool: append_action failed: %s", exc, exc_info=True)
 
     def log_decision(self, rationale: str, input: Any = None) -> None:
         seq = self._state.next_sequence()
-        self._api.append_action(
-            run_id=self._run_id, sequence=seq, action_type="decision",
-            actor=self._actor, parent_sequence=self._state.current_parent(),
-            decision_rationale=rationale, input=_coerce(input), status="success")
+        try:
+            self._api.append_action(
+                run_id=self._run_id, sequence=seq, action_type="decision",
+                actor=self._actor, parent_sequence=self._state.current_parent(),
+                decision_rationale=rationale, input=_coerce(input), status="success")
+        except Exception as exc:
+            log.error("audit log_decision: append_action failed: %s", exc, exc_info=True)
