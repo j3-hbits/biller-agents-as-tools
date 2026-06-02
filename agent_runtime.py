@@ -1,4 +1,11 @@
 import logging
+import os
+import sys
+
+# direct_code_deploy copies files to /var/task/ but doesn't install the local
+# package, so add src/ explicitly so `biller_agent` is importable.
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
