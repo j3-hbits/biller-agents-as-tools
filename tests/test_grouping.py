@@ -34,11 +34,19 @@ def test_single_funding_source_flag():
     assert result.groups[0].has_multiple_funding_sources is False
 
 def test_deduplicates_patients():
-    """Same patient appearing on multiple lines → listed once."""
+    """Same (patient, insurance_profile) pair → listed once; different profile → separate entry."""
     lines = [L(1, 500, 10.0), L(1, 500, 5.0), L(1, 777, 8.0)]
     result = group_into_batches(lines)
     assert result.groups[0].line_count == 3
     assert result.groups[0].total_amount == Decimal("23.0")
+    # patient 1 bills to TWO insurance profiles → two PatientRef entries
+    assert len(result.groups[0].patients) == 2
+    assert {p.insurance_profile_id for p in result.groups[0].patients} == {500, 777}
+
+def test_same_patient_same_profile_deduped():
+    """Multiple lines for identical (patient, insurance_profile) → one PatientRef."""
+    lines = [L(1, 500, 10.0), L(1, 500, 5.0), L(1, 500, 3.0)]
+    result = group_into_batches(lines)
     assert len(result.groups[0].patients) == 1
 
 def test_quarantines_lines_with_no_insurer():

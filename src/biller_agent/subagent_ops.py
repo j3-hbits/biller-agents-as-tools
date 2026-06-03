@@ -1,4 +1,7 @@
 from __future__ import annotations
+import json
+
+
 import logging
 from decimal import Decimal
 from .api_client import BillingApi
@@ -21,6 +24,8 @@ def _to_lines(rows: list[dict]) -> list[UnbilledLine]:
 def fetch_unbilled(api: BillingApi, run_id: int, start_date: str, end_date: str,
                    ledger: RunLedger, **filters) -> list[dict]:
     resp = api.get_unbilled_services(run_id, start_date, end_date, **filters)
+    print('--------------JATIN- GET UNBILLED')
+    print(json.dumps(resp, indent=4))
     ledger.unbilled_rows = resp.get("rows", [])
     ledger.truncated = bool(resp.get("truncated"))
     L.log_unbilled_fetched(ledger.unbilled_rows, ledger.truncated)
@@ -50,6 +55,10 @@ def create_batches(api: BillingApi, run_id: int, ledger: RunLedger,
                 "insuranceProfileId": p.insurance_profile_id,
             } for p in group.patients],
         }
+        #print payload here
+        print('---------------JATIN')
+        #this printing is truncating the json, can yoy pretty print?
+        print(json.dumps(payload, indent=4))
         resp = api.create_invoices(run_id, payload)
         batches.append(resp)
         if resp.get("success") and resp.get("batchId"):

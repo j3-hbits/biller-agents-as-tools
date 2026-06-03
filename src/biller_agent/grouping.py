@@ -32,10 +32,12 @@ class GroupingResult:
 
 def group_into_batches(lines: list[UnbilledLine]) -> GroupingResult:
     """All lines with a valid insurance profile → one batch.
-    Each patient is deduped but retains their own customer_id and insurance_profile_id.
+    Each (patient, insurance_profile) pair is deduped — matching .NET BreakJob logic
+    where a patient billing to multiple insurers creates a separate PatientRef per
+    insurer (SortBreakList sorts by JobID then InsuranceProfileID).
     Lines with no insurance profile (id=0 or None) are quarantined."""
     patients: list[PatientRef] = []
-    seen_patients: set[int] = set()
+    seen_patient_profiles: set[tuple[int, int]] = set()
     insurer_ids: set[int] = set()
     ungroupable: list[UnbilledLine] = []
     line_count = 0
@@ -48,8 +50,9 @@ def group_into_batches(lines: list[UnbilledLine]) -> GroupingResult:
         insurer_ids.add(line.insurance_profile_id)
         line_count += 1
         total_amount += line.amount
-        if line.patient_id not in seen_patients:
-            seen_patients.add(line.patient_id)
+        key = (line.patient_id, line.insurance_profile_id)
+        if key not in seen_patient_profiles:
+            seen_patient_profiles.add(key)
             patients.append(PatientRef(
                 patient_id=line.patient_id, customer_id=line.customer_id,
                 customer_name=line.customer_name,
